@@ -4,7 +4,7 @@ import { cardLabel, guaranteeApplies, guaranteeOutcome, guaranteePolicyText } fr
 const config = { enabled: true, amount_per_person_cents: 2000, min_party_size: 2, free_cancellation_hours: 24 };
 
 // Les espaces insécables diffèrent entre Intl (U+202F) et l'API (U+00A0).
-const plain = (s: string) => s.replace(/[  ]/g, " ");
+const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, " ");
 
 describe("guaranteePolicyText", () => {
   it("reprend le texte de l'API (PolicyText) pour plusieurs personnes", () => {
