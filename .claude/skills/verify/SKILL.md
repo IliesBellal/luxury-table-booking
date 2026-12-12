@@ -39,6 +39,27 @@ démo connu sur le staging — utiliser un mock local fidèle au contrat.
 - Flow « complet » (waitlist) : le mock renvoie tout indisponible à
   10 convives → cliquer 8× « Plus de convives ».
 
+## Empreinte bancaire (Stripe)
+
+- Front : ajouter `VITE_STRIPE_PUBLISHABLE_KEY=pk_test_stub` au lancement.
+- Stripe.js est remplacé par un faux : `context.route("https://js.stripe.com/**", …)`
+  qui sert un script définissant `window.Stripe` (avec `_registerWrapper`,
+  `version = "clover"` et `initEmbeddedCheckout` qui monte un bouton appelant
+  `onComplete`). Le vrai formulaire Stripe ne se teste qu'en recette, avec la
+  clé publique de test.
+- Mock : `open-hours` renvoie `guarantee: {enabled, amount_per_person_cents,
+  min_party_size, free_cancellation_hours}` ; `booking/create` renvoie
+  `guarantee_acceptance_required` sans `guarantee_accepted`, sinon une
+  réservation `awaiting_guarantee` + `guarantee.client_secret` ;
+  `guarantee-status` passe à `confirmed`/`active` après quelques appels ;
+  `guarantee/retry`, `guarantee/payment` (adresse de paiement), et
+  `payment_due` dans la vue de la réservation.
+- Parcours : case obligatoire → formulaire intégré → « Validation de votre
+  carte… » → confirmée avec « Carte Visa •••• 4242 enregistrée » ; annulation
+  tardive (montant dans le bandeau) ; `?guarantee=pay` → « Régler les frais » →
+  retour `?guarantee=paid` ; « Enregistrer ma carte » sur une réservation qui
+  attend ; réglages changés (acceptation demandée par l'API).
+
 ## Parcours à couvrir
 
 Accueil (open-hours + branding + dimanches désactivés) → date → créneaux →

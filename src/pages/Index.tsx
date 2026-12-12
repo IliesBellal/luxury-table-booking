@@ -19,11 +19,13 @@ import { toast } from "@/hooks/use-toast";
 import { useRestaurant, useSlug } from "@/hooks/use-restaurant";
 import {
   ApiError,
+  GuaranteeAcceptanceRequired,
   createBooking,
   getAvailability,
   toDateKey,
   type ApiSlot,
 } from "@/lib/api";
+import { GUARANTEE_POLICY_FALLBACK, guaranteeApplies, guaranteePolicyText } from "@/lib/guarantee";
 import { getWaitlistToken, rememberBooking } from "@/lib/storage";
 
 type Step = 1 | 2 | 3;
@@ -46,6 +48,9 @@ export default function Index() {
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [waitlistOpen, setWaitlistOpen] = useState(false);
+  // Politique renvoyée par l'API quand elle demande une empreinte que la
+  // configuration chargée n'annonçait pas (réglages modifiés entre-temps).
+  const [apiPolicy, setApiPolicy] = useState<{ guests: number; text: string } | null>(null);
   const idempotencyKey = useRef<string>("");
   const existingWaitlistToken = useMemo(() => getWaitlistToken(slug), [slug]);
 
@@ -59,6 +64,16 @@ export default function Index() {
   }, [restaurant]);
 
   const dateKey = date ? toDateKey(date) : null;
+
+  // Empreinte bancaire : texte à accepter avant de réserver (aperçu calculé,
+  // remplacé par celui de l'API s'il est connu).
+  const guaranteePolicy = useMemo(() => {
+    if (apiPolicy && apiPolicy.guests === guests) return apiPolicy.text || GUARANTEE_POLICY_FALLBACK;
+    if (restaurant?.guarantee && guaranteeApplies(restaurant.guarantee, guests)) {
+      return guaranteePolicyText(restaurant.guarantee, guests);
+    }
+    return undefined;
+  }, [apiPolicy, guests, restaurant]);
 
   const {
     data: slots,
@@ -97,18 +112,38 @@ export default function Index() {
         slug,
         { date: dateKey!, time: selectedSlot!, partySize: guests, comment: form.notes },
         { firstName: form.firstName, lastName: form.lastName, email: form.email, phone: form.phone },
-        idempotencyKey.current
+        idempotencyKey.current,
+        form.guaranteeAccepted
       ),
     onSuccess: ({ booking, warning }) => {
       rememberBooking(slug, booking.booking_number);
       queryClient.setQueryData(["booking", slug, booking.booking_number], booking);
+      const g = booking.guarantee;
       navigate(`/restaurant/${slug}/booking/${booking.booking_number}`, {
-        state: { warning, justCreated: true },
+        state: {
+          warning,
+          justCreated: true,
+          // Formulaire de carte à afficher sur la page de la réservation
+          checkout:
+            g?.client_secret && g.stripe_account_id
+              ? { clientSecret: g.client_secret, stripeAccountId: g.stripe_account_id }
+              : undefined,
+        },
       });
     },
     onError: (e: ApiError) => {
       // La clé a été consommée : nouvelle clé pour la prochaine tentative
       idempotencyKey.current = crypto.randomUUID();
+      if (e instanceof GuaranteeAcceptanceRequired) {
+        // Rien n'a été créé : le client accepte la politique puis renvoie.
+        setApiPolicy({
+          guests,
+          text: e.policyText || (restaurant?.guarantee ? guaranteePolicyText(restaurant.guarantee, guests) : ""),
+        });
+        queryClient.invalidateQueries({ queryKey: ["open-hours", slug] });
+        toast({ title: "Carte bancaire demandée", description: e.message });
+        return;
+      }
       if (e.code === "slot_unavailable") {
         setSelectedSlot(null);
         setStep(2);
@@ -379,6 +414,7 @@ export default function Index() {
                   <BookingForm
                     onSubmit={(data) => createMutation.mutate(data)}
                     isSubmitting={createMutation.isPending}
+                    guaranteePolicy={guaranteePolicy}
                   />
                 </div>
               </motion.div>

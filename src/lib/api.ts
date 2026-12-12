@@ -18,7 +18,9 @@ export type BookingStatus =
   | "completed"
   | "cancelled"
   | "no_show"
-  | "denied";
+  | "denied"
+  /** Réservation qui attend l'enregistrement de la carte (empreinte bancaire) */
+  | "awaiting_guarantee";
 
 export interface MerchantDesign {
   primary_color: string;
@@ -61,6 +63,58 @@ export interface RestaurantInfo {
   maximumPartySize: number;
   minimumPartySize: number;
   merchant: Merchant;
+  /** Empreinte bancaire demandée par le restaurant (absente si désactivée) */
+  guarantee?: GuaranteeConfig;
+}
+
+// Empreinte bancaire (docs/reservation-empreinte.md §5 de l'API)
+export interface GuaranteeConfig {
+  enabled: boolean;
+  amount_per_person_cents: number;
+  min_party_size: number;
+  free_cancellation_hours: number;
+}
+
+export type GuaranteeStatus =
+  | "awaiting"
+  | "unavailable"
+  | "active"
+  | "charge_pending"
+  | "charge_failed"
+  | "requires_action"
+  | "charged"
+  | "released"
+  | "expired"
+  | "refunded"
+  | "disputed";
+
+/** Frais à régler par un lien de paiement envoyé par le restaurant */
+export interface PaymentDue {
+  amount_cents: number;
+  fee_label: string;
+  /** RFC3339 */
+  expires_at: string;
+}
+
+export interface GuaranteeView {
+  required: boolean;
+  status?: GuaranteeStatus;
+  /** Session d'enregistrement de la carte (création, « Réessayer ») */
+  client_secret?: string;
+  stripe_account_id?: string;
+  policy_text?: string;
+  card_brand?: string;
+  card_last4?: string;
+  /** > 0 : une annulation maintenant serait tardive (frais prélevables) */
+  late_cancellation_fee_cents: number;
+  payment_due?: PaymentDue;
+}
+
+export interface GuaranteeState {
+  booking_status: string;
+  guarantee_status: GuaranteeStatus;
+  card_brand?: string;
+  card_last4?: string;
 }
 
 export interface ApiSlot {
@@ -91,6 +145,8 @@ export interface BookingPublic {
   modifiable: boolean;
   remaining_updates: number;
   merchant: MerchantPublic;
+  /** Empreinte bancaire (renvoyée à côté de la réservation par l'API) */
+  guarantee?: GuaranteeView;
 }
 
 export interface WaitlistPublicEntry {
@@ -114,6 +170,7 @@ interface OpenHoursData {
   open_days?: number[];
   maximum_party_size?: number;
   merchant?: Merchant;
+  guarantee?: GuaranteeConfig;
 }
 
 interface AvailabilityData {
@@ -127,11 +184,29 @@ interface PublicBookingData {
   error?: string;
   warning?: string;
   booking?: BookingPublic;
+  guarantee?: GuaranteeView;
 }
 
 interface GenericData {
   status: string;
   error?: string;
+}
+
+interface GuaranteeStatusData extends Partial<GuaranteeState> {
+  status: string;
+  error?: string;
+}
+
+interface GuaranteeRetryData {
+  status: string;
+  error?: string;
+  guarantee?: GuaranteeView;
+}
+
+interface GuaranteePaymentData {
+  status: string;
+  error?: string;
+  url?: string;
 }
 
 interface WaitlistPublicData {
@@ -160,6 +235,15 @@ const STATUS_MESSAGES: Record<string, string> = {
   waitlist_full: "La liste d'attente est complète pour le moment.",
   already_closed: "Cette inscription en liste d'attente est déjà clôturée.",
   network: "Connexion impossible. Vérifiez votre réseau puis réessayez.",
+  guarantee_acceptance_required:
+    "Ce restaurant demande l'enregistrement d'une carte bancaire : merci d'accepter les conditions pour continuer.",
+  guarantee_not_awaiting: "Cette réservation n'attend plus de carte bancaire.",
+  guarantee_not_found: "Aucune carte n'est demandée pour cette réservation.",
+  guarantee_unavailable: "L'enregistrement de la carte n'est pas disponible pour le moment. Réessayez plus tard.",
+  guarantee_stripe_unavailable: "Le service de paiement ne répond pas. Réessayez dans quelques instants.",
+  guarantee_no_payment_due: "Aucun paiement n'est en attente pour cette réservation.",
+  guarantee_already_paid: "Ces frais ont déjà été réglés. Merci !",
+  stripe_unavailable: "Le paiement sécurisé n'a pas pu s'afficher. Réessayez dans quelques instants.",
 };
 
 export class ApiError extends Error {
@@ -174,6 +258,17 @@ export class ApiError extends Error {
 
 function failure(status?: string): ApiError {
   return new ApiError(status ?? "unknown");
+}
+
+/** Le restaurant demande une empreinte : texte de la politique à accepter. */
+export class GuaranteeAcceptanceRequired extends ApiError {
+  policyText: string;
+
+  constructor(policyText: string) {
+    super("guarantee_acceptance_required");
+    this.name = "GuaranteeAcceptanceRequired";
+    this.policyText = policyText;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -206,7 +301,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(`http_${res.status}`);
   }
 
-  if (!res.ok) throw new ApiError(`http_${res.status}`);
+  if (!res.ok) {
+    // Refus métier porté par un code HTTP (routes de l'empreinte) : on garde
+    // le code de l'API pour afficher le bon message.
+    const status = (envelope?.data as { status?: unknown } | undefined)?.status;
+    throw new ApiError(typeof status === "string" && status !== "1" ? status : `http_${res.status}`);
+  }
   return envelope.data;
 }
 
@@ -223,6 +323,7 @@ export async function getOpenHours(slug: string): Promise<RestaurantInfo> {
     maximumPartySize: data.maximum_party_size || data.merchant.reserve_maximum_party_size,
     minimumPartySize: Math.max(1, data.merchant.reserve_minimum_party_size || 1),
     merchant: data.merchant,
+    guarantee: data.guarantee?.enabled ? data.guarantee : undefined,
   };
 }
 
@@ -261,11 +362,18 @@ export interface CreateBookingResult {
   warning?: string;
 }
 
+/** Réservation et empreinte réunies (l'API les renvoie côte à côte). */
+function withGuarantee(data: PublicBookingData): BookingPublic {
+  const booking = data.booking!;
+  return data.guarantee ? { ...booking, guarantee: data.guarantee } : booking;
+}
+
 export async function createBooking(
   slug: string,
   input: BookingInput,
   customer: CustomerInput,
-  idempotencyKey: string
+  idempotencyKey: string,
+  guaranteeAccepted = false
 ): Promise<CreateBookingResult> {
   const data = await request<PublicBookingData>(`${encodeURIComponent(slug)}/booking/create`, {
     method: "POST",
@@ -282,10 +390,14 @@ export async function createBooking(
         customer_email: customer.email,
         customer_tel: customer.phone,
       },
+      ...(guaranteeAccepted ? { guarantee_accepted: true } : {}),
     }),
   });
+  if (data.status === "guarantee_acceptance_required") {
+    throw new GuaranteeAcceptanceRequired(data.guarantee?.policy_text ?? "");
+  }
   if (data.status !== "1" || !data.booking) throw failure(data.status);
-  return { booking: data.booking, warning: data.warning };
+  return { booking: withGuarantee(data), warning: data.warning };
 }
 
 export async function getBooking(slug: string, bookingNumber: string): Promise<BookingPublic> {
@@ -293,7 +405,7 @@ export async function getBooking(slug: string, bookingNumber: string): Promise<B
     `${encodeURIComponent(slug)}/booking/${encodeURIComponent(bookingNumber)}`
   );
   if (data.status !== "1" || !data.booking) throw failure(data.status);
-  return data.booking;
+  return withGuarantee(data);
 }
 
 export async function updateBooking(
@@ -316,7 +428,7 @@ export async function updateBooking(
     }
   );
   if (data.status !== "1" || !data.booking) throw failure(data.status);
-  return data.booking;
+  return withGuarantee(data);
 }
 
 export async function cancelBooking(slug: string, bookingNumber: string): Promise<void> {
@@ -325,6 +437,39 @@ export async function cancelBooking(slug: string, bookingNumber: string): Promis
     { method: "DELETE" }
   );
   if (data.status !== "1") throw failure(data.status);
+}
+
+/** État de l'enregistrement de la carte (interrogé toutes les 2 s après la saisie). */
+export async function getGuaranteeStatus(slug: string, bookingNumber: string): Promise<GuaranteeState> {
+  const data = await request<GuaranteeStatusData>(
+    `${encodeURIComponent(slug)}/booking/${encodeURIComponent(bookingNumber)}/guarantee-status`
+  );
+  if (data.status !== "1" || !data.guarantee_status) throw failure(data.status);
+  return {
+    booking_status: data.booking_status ?? "",
+    guarantee_status: data.guarantee_status,
+    card_brand: data.card_brand,
+    card_last4: data.card_last4,
+  };
+}
+
+/** Nouvelle session d'enregistrement de la carte (l'ancienne est fermée). */
+export async function retryGuarantee(slug: string, bookingNumber: string): Promise<GuaranteeView> {
+  const data = await request<GuaranteeRetryData>(
+    `${encodeURIComponent(slug)}/booking/${encodeURIComponent(bookingNumber)}/guarantee/retry`,
+    { method: "POST" }
+  );
+  if (data.status !== "1" || !data.guarantee?.client_secret) throw failure(data.status);
+  return data.guarantee;
+}
+
+/** Adresse de la page de paiement des frais demandés par le restaurant. */
+export async function getGuaranteePaymentUrl(slug: string, bookingNumber: string): Promise<string> {
+  const data = await request<GuaranteePaymentData>(
+    `${encodeURIComponent(slug)}/booking/${encodeURIComponent(bookingNumber)}/guarantee/payment`
+  );
+  if (data.status !== "1" || !data.url) throw failure(data.status);
+  return data.url;
 }
 
 export interface WaitlistJoinInput {

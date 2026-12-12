@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -17,6 +17,7 @@ import {
   Loader2,
   CalendarPlus,
   Download,
+  CreditCard,
 } from "lucide-react";
 import { fr } from "date-fns/locale";
 import { AnimatedCheck } from "@/components/AnimatedCheck";
@@ -24,6 +25,12 @@ import { RestaurantHeader } from "@/components/RestaurantHeader";
 import { GuestSelector } from "@/components/GuestSelector";
 import { TimeSlotSelector } from "@/components/TimeSlotSelector";
 import { StatusBadge } from "@/components/StatusBadge";
+import {
+  GuaranteeCard,
+  GuaranteePending,
+  PaymentDueCard,
+  type CheckoutSession,
+} from "@/components/BookingGuarantee";
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -52,6 +59,7 @@ import {
   type BookingStatus,
 } from "@/lib/api";
 import { downloadIcs, googleCalendarUrl } from "@/lib/calendar";
+import { formatEuros } from "@/lib/guarantee";
 import { forgetBooking } from "@/lib/storage";
 
 interface StatusScreen {
@@ -111,6 +119,13 @@ const STATUS_SCREENS: Record<BookingStatus, StatusScreen> = {
     title: "Réservation refusée",
     subtitle: "Le restaurant n'a pas pu accepter votre demande pour ce créneau.",
   },
+  awaiting_guarantee: {
+    icon: CreditCard,
+    iconClass: "text-[hsl(45,80%,35%)]",
+    bubbleClass: "bg-[hsl(45,93%,47%)]/10",
+    title: "Dernière étape : votre carte",
+    subtitle: "Enregistrez votre carte bancaire pour confirmer votre réservation.",
+  },
 };
 
 export default function Reservation() {
@@ -118,7 +133,16 @@ export default function Reservation() {
   const { bookingNumber } = useParams<{ bookingNumber: string }>();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
+
+  // Empreinte bancaire : formulaire de carte ouvert à la création, retour de
+  // Stripe (?guarantee=return), lien de paiement réglé (?guarantee=paid).
+  const [initialCheckout] = useState<CheckoutSession | null>(
+    () => (location.state as { checkout?: CheckoutSession } | null)?.checkout ?? null
+  );
+  const [guaranteeReturn] = useState(() => searchParams.get("guarantee") === "return");
+  const [paymentReturned] = useState(() => searchParams.get("guarantee") === "paid");
 
   const { data: restaurant } = useRestaurant(slug);
 
@@ -132,6 +156,23 @@ export default function Reservation() {
     enabled: !!slug && !!bookingNumber,
     retry: (count, err) => err.code !== "0" && err.code !== "-1" && count < 2,
   });
+
+  const refreshBooking = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ["booking", slug, bookingNumber] });
+  }, [queryClient, slug, bookingNumber]);
+
+  // Paramètres de retour lus une fois : retirés de l'adresse.
+  useEffect(() => {
+    if (!searchParams.has("guarantee") && !searchParams.has("session_id")) return;
+    if (paymentReturned) {
+      toast({ title: "Paiement reçu", description: "Merci, votre règlement a bien été enregistré." });
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("guarantee");
+    next.delete("session_id");
+    setSearchParams(next, { replace: true, state: location.state });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Réservation supprimée du carnet local si introuvable
   useEffect(() => {
@@ -274,6 +315,9 @@ export default function Reservation() {
     : "";
 
   const screen = booking ? STATUS_SCREENS[booking.status] ?? STATUS_SCREENS.pending : null;
+  const awaitingGuarantee = booking?.status === "awaiting_guarantee";
+  const lateFeeCents = booking?.guarantee?.late_cancellation_fee_cents ?? 0;
+  const paymentDue = !paymentReturned ? booking?.guarantee?.payment_due : undefined;
   const actionable = booking ? booking.modifiable || booking.cancelable : false;
   const showLimitMessage =
     booking &&
@@ -308,7 +352,9 @@ export default function Reservation() {
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <p className="text-sm font-medium">
-                  Annuler cette réservation ? Cette action est irréversible.
+                  {lateFeeCents > 0
+                    ? `Annulation tardive : ${formatEuros(lateFeeCents)} pourront être prélevés. Annuler quand même ?`
+                    : "Annuler cette réservation ? Cette action est irréversible."}
                 </p>
               </div>
               <div className="flex gap-2 shrink-0">
@@ -388,6 +434,29 @@ export default function Reservation() {
               )}
             </div>
 
+            {/* Frais demandés par le restaurant (lien de paiement) */}
+            {paymentDue && (
+              <PaymentDueCard
+                slug={slug}
+                bookingNumber={booking.booking_number}
+                due={paymentDue}
+                timezone={timezone}
+                onChanged={refreshBooking}
+              />
+            )}
+
+            {/* Carte bancaire à enregistrer */}
+            {awaitingGuarantee && (
+              <GuaranteePending
+                slug={slug}
+                bookingNumber={booking.booking_number}
+                guarantee={booking.guarantee}
+                initialCheckout={initialCheckout}
+                returning={guaranteeReturn}
+                onChanged={refreshBooking}
+              />
+            )}
+
             {/* Détails — carte billet */}
             <div className="rounded-xl bg-card shadow-sm overflow-hidden">
               <div className="p-5 text-center space-y-1">
@@ -430,6 +499,8 @@ export default function Reservation() {
                 )}
               </div>
             </div>
+
+            {booking.guarantee && <GuaranteeCard guarantee={booking.guarantee} />}
 
             {/* Ajouter au calendrier */}
             {(booking.status === "confirmed" || booking.status === "pending") && (
@@ -486,7 +557,7 @@ export default function Reservation() {
             {actionable && (
               <div className="space-y-2">
                 <div className="flex gap-3">
-                  {booking.modifiable && (
+                  {booking.modifiable && !awaitingGuarantee && (
                     <Button variant="outline" className="flex-1" onClick={openEdit}>
                       Modifier
                     </Button>
@@ -501,7 +572,7 @@ export default function Reservation() {
                     </Button>
                   )}
                 </div>
-                {booking.modifiable && booking.remaining_updates < 3 && (
+                {booking.modifiable && !awaitingGuarantee && booking.remaining_updates < 3 && (
                   <p className="text-center text-xs text-muted-foreground">
                     {booking.remaining_updates > 0
                       ? `Encore ${booking.remaining_updates} modification${booking.remaining_updates > 1 ? "s" : ""} possible${booking.remaining_updates > 1 ? "s" : ""}`

@@ -31,6 +31,11 @@ const config: Record<BookingStatus, { label: string; className: string; pulse?: 
     label: "Refusée",
     className: "bg-destructive/10 text-destructive",
   },
+  awaiting_guarantee: {
+    label: "Carte à enregistrer",
+    className: "bg-[hsl(45,93%,47%)]/15 text-[hsl(45,80%,25%)]",
+    pulse: true,
+  },
 };
 
 interface StatusBadgeProps {
