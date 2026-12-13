@@ -11,8 +11,17 @@ const fr = {
   amountOne: (perPerson: string) => `des frais de ${perPerson}`,
   amountMany: (perPerson: string, total: string, partySize: number) =>
     `des frais de ${perPerson} par personne (${total} pour ${partySize} personnes)`,
-  tail: "pourront être prélevés sur cette carte, au plus tard 7 jours après la date de la réservation. Aucun montant n'est prélevé aujourd'hui.",
+  tail: "pourront être prélevés sur cette carte, au plus tard 7 jours après la date de la réservation.",
+  autoCharge: (days: number) =>
+    ` Sans geste du restaurant, ils le seront automatiquement ${days} jours après cette date, après un e-mail pour vous prévenir.`,
+  today: " Aucun montant n'est prélevé aujourd'hui.",
+  lateCancel: (fee: string) => `Annulation tardive : ${fee} pourront être prélevés. Annuler quand même ?`,
+  lateCancelAuto: (fee: string, days: number) =>
+    `Annulation tardive : ${fee} seront prélevés automatiquement ${days} jours après la date de la réservation, après un e-mail pour vous prévenir. Annuler quand même ?`,
 };
+
+/** Délai du prélèvement automatique si l'API ne l'a pas donné. */
+const AUTO_CHARGE_DELAY_DAYS = 5;
 
 /** Texte de secours si l'API n'a pas renvoyé la politique. */
 export const GUARANTEE_POLICY_FALLBACK =
@@ -39,7 +48,18 @@ export function guaranteePolicyText(config: GuaranteeConfig, partySize: number):
     partySize > 1
       ? fr.amountMany(perPerson, formatEuros(config.amount_per_person_cents * partySize), partySize)
       : fr.amountOne(perPerson);
-  return `${lead}, ${amount} ${fr.tail}`;
+  const auto = config.auto_charge ? fr.autoCharge(config.auto_charge_delay_days || AUTO_CHARGE_DELAY_DAYS) : "";
+  return `${lead}, ${amount} ${fr.tail}${auto}${fr.today}`;
+}
+
+/**
+ * Question avant une annulation tardive : les frais pourront être prélevés
+ * par le restaurant, ou le seront automatiquement si les conditions
+ * acceptées l'annonçaient.
+ */
+export function lateCancelQuestion(feeCents: number, autoCharge: boolean, delayDays?: number): string {
+  const fee = formatEuros(feeCents);
+  return autoCharge ? fr.lateCancelAuto(fee, delayDays || AUTO_CHARGE_DELAY_DAYS) : fr.lateCancel(fee);
 }
 
 const CARD_BRANDS: Record<string, string> = {

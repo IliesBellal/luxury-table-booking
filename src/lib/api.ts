@@ -73,6 +73,10 @@ export interface GuaranteeConfig {
   amount_per_person_cents: number;
   min_party_size: number;
   free_cancellation_hours: number;
+  /** Frais prélevés automatiquement après une absence ou une annulation tardive */
+  auto_charge?: boolean;
+  /** … tant de jours après la date de la réservation */
+  auto_charge_delay_days?: number;
 }
 
 export type GuaranteeStatus =
@@ -107,6 +111,10 @@ export interface GuaranteeView {
   card_last4?: string;
   /** > 0 : une annulation maintenant serait tardive (frais prélevables) */
   late_cancellation_fee_cents: number;
+  /** Les conditions acceptées annoncent le prélèvement automatique */
+  auto_charge?: boolean;
+  /** Prélèvement automatique prévu (RFC3339) ; un e-mail l'a annoncé */
+  auto_charge_at?: string;
   payment_due?: PaymentDue;
 }
 

@@ -59,7 +59,7 @@ import {
   type BookingStatus,
 } from "@/lib/api";
 import { downloadIcs, googleCalendarUrl } from "@/lib/calendar";
-import { formatEuros } from "@/lib/guarantee";
+import { lateCancelQuestion } from "@/lib/guarantee";
 import { forgetBooking } from "@/lib/storage";
 
 interface StatusScreen {
@@ -353,7 +353,11 @@ export default function Reservation() {
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <p className="text-sm font-medium">
                   {lateFeeCents > 0
-                    ? `Annulation tardive : ${formatEuros(lateFeeCents)} pourront être prélevés. Annuler quand même ?`
+                    ? lateCancelQuestion(
+                        lateFeeCents,
+                        !!booking?.guarantee?.auto_charge,
+                        restaurant?.guarantee?.auto_charge_delay_days,
+                      )
                     : "Annuler cette réservation ? Cette action est irréversible."}
                 </p>
               </div>
@@ -500,7 +504,7 @@ export default function Reservation() {
               </div>
             </div>
 
-            {booking.guarantee && <GuaranteeCard guarantee={booking.guarantee} />}
+            {booking.guarantee && <GuaranteeCard guarantee={booking.guarantee} timezone={timezone} />}
 
             {/* Ajouter au calendrier */}
             {(booking.status === "confirmed" || booking.status === "pending") && (

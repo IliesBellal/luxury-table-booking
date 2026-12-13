@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardLabel, guaranteeApplies, guaranteeOutcome, guaranteePolicyText } from "@/lib/guarantee";
+import { cardLabel, guaranteeApplies, guaranteeOutcome, guaranteePolicyText, lateCancelQuestion } from "@/lib/guarantee";
 
 const config = { enabled: true, amount_per_person_cents: 2000, min_party_size: 2, free_cancellation_hours: 24 };
 
@@ -17,6 +17,24 @@ describe("guaranteePolicyText", () => {
     expect(plain(guaranteePolicyText({ ...config, free_cancellation_hours: 0 }, 1))).toBe(
       "En cas d'absence, des frais de 20,00 € pourront être prélevés sur cette carte, au plus tard 7 jours après la date de la réservation. Aucun montant n'est prélevé aujourd'hui."
     );
+  });
+});
+
+describe("prélèvement automatique", () => {
+  it("annoncé dans le texte (PolicyText avec autoCharge)", () => {
+    expect(plain(guaranteePolicyText({ ...config, auto_charge: true, auto_charge_delay_days: 5 }, 1))).toBe(
+      "En cas d'absence ou d'annulation moins de 24 h avant votre réservation, des frais de 20,00 € pourront être prélevés sur cette carte, au plus tard 7 jours après la date de la réservation. Sans geste du restaurant, ils le seront automatiquement 5 jours après cette date, après un e-mail pour vous prévenir. Aucun montant n'est prélevé aujourd'hui."
+    );
+  });
+
+  it("annulation tardive : question selon les conditions acceptées", () => {
+    expect(plain(lateCancelQuestion(4000, false))).toBe(
+      "Annulation tardive : 40,00 € pourront être prélevés. Annuler quand même ?"
+    );
+    expect(plain(lateCancelQuestion(4000, true, 5))).toBe(
+      "Annulation tardive : 40,00 € seront prélevés automatiquement 5 jours après la date de la réservation, après un e-mail pour vous prévenir. Annuler quand même ?"
+    );
+    expect(plain(lateCancelQuestion(4000, true))).toContain("automatiquement 5 jours");
   });
 });
 

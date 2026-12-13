@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { CreditCard, Loader2, ShieldCheck, Wallet } from "lucide-react";
+import { CalendarClock, CreditCard, Loader2, ShieldCheck, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GuaranteeCheckout } from "@/components/GuaranteeCheckout";
 import { toast } from "@/hooks/use-toast";
@@ -191,8 +191,18 @@ export function GuaranteePending({
 }
 
 /** Carte enregistrée pour une réservation confirmée. */
-export function GuaranteeCard({ guarantee }: { guarantee: GuaranteeView }) {
+export function GuaranteeCard({ guarantee, timezone }: { guarantee: GuaranteeView; timezone: string }) {
   if (guarantee.status !== "active") return null;
+  const autoChargeOn = guarantee.auto_charge_at
+    ? formatBookingDate(guarantee.auto_charge_at, timezone, {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      })
+    : "";
   return (
     <div className="rounded-xl bg-card p-4 shadow-sm space-y-2" data-testid="guarantee-card">
       <div className="flex items-center gap-2">
@@ -201,6 +211,15 @@ export function GuaranteeCard({ guarantee }: { guarantee: GuaranteeView }) {
           {cardLabel(guarantee.card_brand, guarantee.card_last4)} enregistrée
         </p>
       </div>
+      {autoChargeOn && (
+        <div className="flex items-start gap-2" data-testid="guarantee-auto-charge">
+          <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(45,93%,37%)]" />
+          <p className="text-sm text-foreground">
+            Les frais seront prélevés sur cette carte le {autoChargeOn}. Pour toute question, contactez le
+            restaurant.
+          </p>
+        </div>
+      )}
       {guarantee.policy_text && (
         <p className="text-xs text-muted-foreground">{guarantee.policy_text}</p>
       )}
