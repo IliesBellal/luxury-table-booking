@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { ApiError, getOpenHours, type RestaurantInfo } from "@/lib/api";
 import { applyBranding } from "@/lib/branding";
+import { embedContext } from "@/lib/embed";
 
 /** Slug du restaurant courant, issu de l'URL /restaurant/:slug */
 export function useSlug(): string {
@@ -24,7 +25,7 @@ export function useRestaurant(slug: string) {
   // Applique l'identité du restaurant : couleurs et titre de l'onglet
   useEffect(() => {
     if (!query.data) return;
-    applyBranding(query.data.merchant.design);
+    applyBranding(query.data.merchant.design, embedContext().color);
     document.title = `Réserver une table — ${query.data.merchant.business_name}`;
   }, [query.data]);
 

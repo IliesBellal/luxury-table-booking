@@ -16,6 +16,7 @@ import {
   parseUtcTimestamp,
   type WaitlistState,
 } from "@/lib/api";
+import { embedPath } from "@/lib/embed";
 import { clearWaitlistToken } from "@/lib/storage";
 
 const POLL_INTERVAL_MS = 15_000;
@@ -134,7 +135,7 @@ export default function Waitlist() {
           <div className="rounded-xl bg-card p-8 shadow-sm text-center space-y-3">
             <X className="h-12 w-12 mx-auto text-destructive" />
             <h2 className="text-xl font-bold text-foreground">{error.message}</h2>
-            <Button variant="outline" onClick={() => navigate(`/restaurant/${slug}`)}>
+            <Button variant="outline" onClick={() => navigate(embedPath(`/restaurant/${slug}`))}>
               Retour à l'accueil
             </Button>
           </div>
@@ -268,7 +269,7 @@ export default function Waitlist() {
             <Button
               variant="ghost"
               className={cn("w-full text-muted-foreground")}
-              onClick={() => navigate(`/restaurant/${slug}`)}
+              onClick={() => navigate(embedPath(`/restaurant/${slug}`))}
             >
               Réserver une table
             </Button>

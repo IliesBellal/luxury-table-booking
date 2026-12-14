@@ -45,7 +45,28 @@ export function hexToHslTriple(hex: string): string | null {
   return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
 }
 
-export function applyBranding(design?: MerchantDesign) {
+/** Texte lisible (noir ou blanc) sur une couleur #RRGGBB. */
+export function readableTextOn(hex: string): string {
+  const value = hex.replace(/^#/, "");
+  if (!/^[0-9a-f]{6}$/i.test(value)) return "#ffffff";
+  const n = parseInt(value, 16);
+  const channel = (c: number) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance =
+    0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+  return luminance > 0.4 ? "#000000" : "#ffffff";
+}
+
+/**
+ * Couleurs du restaurant ; `override` (couleur du widget, #RRGGBB) l'emporte
+ * sur la couleur principale, avec un texte noir ou blanc selon le contraste.
+ */
+export function applyBranding(design?: MerchantDesign, override?: string) {
+  if (override && hexToHslTriple(override)) {
+    design = { primary_color: override, text_color_on_primary_color: readableTextOn(override) };
+  }
   if (!design) return;
   const root = document.documentElement;
 

@@ -15,6 +15,8 @@ import { FindBooking } from "@/components/FindBooking";
 import { Stepper } from "@/components/Stepper";
 import { WaitlistSheet } from "@/components/WaitlistSheet";
 import { cn } from "@/lib/utils";
+import { trackStep } from "@/lib/audience";
+import { embedContext, embedPath } from "@/lib/embed";
 import { toast } from "@/hooks/use-toast";
 import { useRestaurant, useSlug } from "@/hooks/use-restaurant";
 import {
@@ -53,6 +55,7 @@ export default function Index() {
   const [apiPolicy, setApiPolicy] = useState<{ guests: number; text: string } | null>(null);
   const idempotencyKey = useRef<string>("");
   const existingWaitlistToken = useMemo(() => getWaitlistToken(slug), [slug]);
+  const embedded = embedContext().embedded;
 
   const minGuests = restaurant?.minimumPartySize ?? 1;
   const maxGuests = restaurant?.maximumPartySize ?? 10;
@@ -64,6 +67,20 @@ export default function Index() {
   }, [restaurant]);
 
   const dateKey = date ? toDateKey(date) : null;
+
+  // Mesure d'audience : étape affichée (une fois par chargement de page)
+  useEffect(() => {
+    if (!restaurant) return;
+    trackStep(step === 1 ? "form_view" : step === 2 ? "slots_view" : "details_view", slug);
+  }, [restaurant, step, slug]);
+
+  const handleSelectSlot = useCallback(
+    (time: string) => {
+      setSelectedSlot(time);
+      trackStep("slot_selected", slug);
+    },
+    [slug]
+  );
 
   // Empreinte bancaire : texte à accepter avant de réserver (aperçu calculé,
   // remplacé par celui de l'API s'il est connu).
@@ -119,7 +136,7 @@ export default function Index() {
       rememberBooking(slug, booking.booking_number);
       queryClient.setQueryData(["booking", slug, booking.booking_number], booking);
       const g = booking.guarantee;
-      navigate(`/restaurant/${slug}/booking/${booking.booking_number}`, {
+      navigate(embedPath(`/restaurant/${slug}/booking/${booking.booking_number}`), {
         state: {
           warning,
           justCreated: true,
@@ -201,9 +218,9 @@ export default function Index() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-md px-4 py-6 space-y-6">
+      <div className={cn("mx-auto max-w-md px-4", embedded ? "py-3 space-y-4" : "py-6 space-y-6")}>
         {/* Header */}
-        <div className="rounded-xl bg-card p-4 shadow-sm flex items-center gap-2">
+        <div className={cn("rounded-xl bg-card shadow-sm flex items-center gap-2", embedded ? "p-3" : "p-4")}>
           {step > 1 && (
             <button
               onClick={handleBack}
@@ -217,6 +234,7 @@ export default function Index() {
             <RestaurantHeader
               merchant={restaurant?.merchant}
               handicapAccess={restaurant?.merchant.handicap_access}
+              compact={embedded}
             />
           </div>
         </div>
@@ -251,7 +269,7 @@ export default function Index() {
               >
                 {existingWaitlistToken && (
                   <button
-                    onClick={() => navigate(`/restaurant/${slug}/attente/${existingWaitlistToken}`)}
+                    onClick={() => navigate(embedPath(`/restaurant/${slug}/attente/${existingWaitlistToken}`))}
                     className="w-full rounded-xl bg-card p-4 shadow-sm flex items-center gap-3 text-left hover:shadow-md transition-shadow"
                   >
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[hsl(45,93%,47%)]/10">
@@ -354,7 +372,7 @@ export default function Index() {
                     <TimeSlotSelector
                       slots={slots ?? []}
                       selected={selectedSlot}
-                      onSelect={setSelectedSlot}
+                      onSelect={handleSelectSlot}
                     />
                   )}
                 </div>

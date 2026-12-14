@@ -13,6 +13,7 @@ import {
   type GuaranteeView,
   type PaymentDue,
 } from "@/lib/api";
+import { openOutside } from "@/lib/embed";
 import { cardLabel, formatEuros, guaranteeOutcome } from "@/lib/guarantee";
 
 /** Session d'enregistrement de la carte à afficher */
@@ -244,7 +245,8 @@ export function PaymentDueCard({
   const pay = useMutation({
     mutationFn: () => getGuaranteePaymentUrl(slug, bookingNumber),
     onSuccess: (url) => {
-      window.location.assign(url);
+      // Page de paiement Stripe : nouvel onglet dans le widget
+      openOutside(url);
     },
     onError: (e: ApiError) => {
       onChanged();

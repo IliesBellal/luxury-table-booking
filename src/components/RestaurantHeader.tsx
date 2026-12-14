@@ -10,19 +10,23 @@ import {
 } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Merchant, MerchantPublic } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 interface RestaurantHeaderProps {
   merchant?: (Merchant | MerchantPublic) & { open_hours?: Record<string, string> };
   handicapAccess?: boolean;
+  /** Parcours dans le widget : en-tête réduit */
+  compact?: boolean;
 }
 
 const WEEK_ORDER = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
-export function RestaurantHeader({ merchant, handicapAccess }: RestaurantHeaderProps) {
+export function RestaurantHeader({ merchant, handicapAccess, compact }: RestaurantHeaderProps) {
+  const logoSize = compact ? "h-9 w-9" : "h-12 w-12";
   if (!merchant) {
     return (
       <div className="flex items-center gap-3 px-1">
-        <Skeleton className="h-12 w-12 rounded-full" />
+        <Skeleton className={cn(logoSize, "rounded-full")} />
         <Skeleton className="h-5 w-40" />
       </div>
     );
@@ -37,15 +41,21 @@ export function RestaurantHeader({ merchant, handicapAccess }: RestaurantHeaderP
           <img
             src={merchant.logo_url}
             alt={merchant.business_name}
-            className="h-12 w-12 rounded-full object-cover ring-2 ring-border shrink-0"
+            className={cn(logoSize, "rounded-full object-cover ring-2 ring-border shrink-0")}
           />
         ) : (
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-secondary text-lg font-bold text-foreground ring-2 ring-border">
+          <div
+            className={cn(
+              logoSize,
+              "flex shrink-0 items-center justify-center rounded-full bg-secondary font-bold text-foreground ring-2 ring-border",
+              compact ? "text-base" : "text-lg"
+            )}
+          >
             {merchant.business_name.charAt(0).toUpperCase()}
           </div>
         )}
         <div className="min-w-0">
-          <h1 className="truncate text-lg font-bold tracking-tight text-foreground">
+          <h1 className={cn("truncate font-bold tracking-tight text-foreground", compact ? "text-base" : "text-lg")}>
             {merchant.business_name}
           </h1>
           <p className="truncate text-xs text-muted-foreground">

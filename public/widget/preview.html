@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Aperçu du widget de réservation</title>
+    <!--
+      Aperçu du widget pour la page Réservations › Widget du back-office
+      (docs/reservation-widget.md §6.3 de l'API) : une fausse page de site qui
+      charge le vrai script avec les réglages passés dans l'adresse
+      (?restaurant=…&color=…&button_text=…&position=…&show_button=…&auto_open=…&lang=…&mode=inline),
+      avant même leur enregistrement. data-preview : affiché même désactivé,
+      sans mesure d'audience.
+    -->
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: Georgia, "Times New Roman", serif;
+        color: #3b3b3b;
+        background: #faf8f5;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 28px;
+        background: #fff;
+        border-bottom: 1px solid #eee7de;
+      }
+      .logo { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: #2b2b2b; }
+      nav { display: flex; gap: 18px; }
+      .bar { display: block; height: 10px; border-radius: 5px; background: #e9e2d8; }
+      nav .bar { width: 54px; }
+      .hero {
+        height: 260px;
+        background: linear-gradient(135deg, #cdb79e 0%, #8c7a6b 55%, #4e4540 100%);
+      }
+      main { max-width: 760px; margin: 0 auto; padding: 32px 24px 120px; }
+      h1 { margin: 0 0 16px; font-weight: 400; font-size: 30px; color: #2b2b2b; }
+      .lines .bar { margin: 12px 0; }
+      .lines .bar:nth-child(3n) { width: 72%; }
+      .lines .bar:nth-child(3n + 1) { width: 94%; }
+      .lines .bar:nth-child(3n + 2) { width: 86%; }
+      .inline-zone { margin-top: 28px; }
+      @media (max-width: 560px) {
+        nav { display: none; }
+        .hero { height: 180px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span class="logo" aria-hidden="true">Votre restaurant</span>
+      <nav aria-hidden="true"><span class="bar"></span><span class="bar"></span><span class="bar"></span></nav>
+    </header>
+    <div class="hero" aria-hidden="true"></div>
+    <main>
+      <h1>Bienvenue</h1>
+      <div class="lines" aria-hidden="true">
+        <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+        <span class="bar"></span><span class="bar"></span>
+      </div>
+      <div id="inline-zone" class="inline-zone"></div>
+      <div class="lines" aria-hidden="true">
+        <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+      </div>
+    </main>
+    <script>
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var slug = (params.get("restaurant") || "").trim();
+          if (!slug) return;
+
+          var script = document.createElement("script");
+          script.src = "/widget/v1.js";
+          script.async = true;
+          script.setAttribute("data-restaurant", slug);
+          script.setAttribute("data-preview", "true");
+
+          var color = (params.get("color") || "").trim();
+          if (/^#?[0-9a-f]{6}$/i.test(color)) {
+            script.setAttribute("data-color", color.charAt(0) === "#" ? color : "#" + color);
+          }
+          var text = (params.get("button_text") || "").replace(/\s+/g, " ").trim();
+          if (text) script.setAttribute("data-button-text", Array.from(text).slice(0, 40).join(""));
+          var position = params.get("position");
+          if (position === "bottom-right" || position === "bottom-left") {
+            script.setAttribute("data-position", position);
+          }
+          var show = params.get("show_button");
+          if (show === "false") script.setAttribute("data-hide-button", "true");
+          if (show === "true") script.setAttribute("data-hide-button", "false");
+          var auto = Number(params.get("auto_open"));
+          if (Number.isFinite(auto) && auto > 0) {
+            script.setAttribute("data-auto-open", String(Math.min(Math.round(auto), 120)));
+          }
+          var lang = (params.get("lang") || "").trim();
+          if (/^[a-z]{2}$/i.test(lang)) script.setAttribute("data-lang", lang);
+
+          if (params.get("mode") === "inline") {
+            var zone = document.getElementById("inline-zone");
+            var inline = document.createElement("div");
+            inline.setAttribute("data-wr-booking-inline", "");
+            zone.appendChild(inline);
+          }
+
+          document.body.appendChild(script);
+        } catch (e) {
+          /* aperçu vide */
+        }
+      })();
+    </script>
+  </body>
+</html>

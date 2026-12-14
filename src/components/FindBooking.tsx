@@ -9,6 +9,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
+import { embedPath } from "@/lib/embed";
 import { getRememberedBookings } from "@/lib/storage";
 
 interface FindBookingProps {
@@ -26,7 +27,7 @@ export function FindBooking({ slug }: FindBookingProps) {
   const remembered = useMemo(() => getRememberedBookings(slug), [slug]);
 
   function goTo(bookingNumber: string) {
-    navigate(`/restaurant/${slug}/booking/${encodeURIComponent(bookingNumber.trim())}`);
+    navigate(embedPath(`/restaurant/${slug}/booking/${encodeURIComponent(bookingNumber.trim())}`));
   }
 
   function handleSubmit(ev: React.FormEvent) {

@@ -18,6 +18,7 @@ import {
   CalendarPlus,
   Download,
   CreditCard,
+  ExternalLink,
 } from "lucide-react";
 import { fr } from "date-fns/locale";
 import { AnimatedCheck } from "@/components/AnimatedCheck";
@@ -58,7 +59,9 @@ import {
   type BookingPublic,
   type BookingStatus,
 } from "@/lib/api";
+import { trackStep } from "@/lib/audience";
 import { downloadIcs, googleCalendarUrl } from "@/lib/calendar";
+import { embedContext, embedPath, notifyBookingConfirmed, postToParent, publicUrl } from "@/lib/embed";
 import { lateCancelQuestion } from "@/lib/guarantee";
 import { forgetBooking } from "@/lib/storage";
 
@@ -143,6 +146,10 @@ export default function Reservation() {
   );
   const [guaranteeReturn] = useState(() => searchParams.get("guarantee") === "return");
   const [paymentReturned] = useState(() => searchParams.get("guarantee") === "paid");
+  // Réservation créée à l'instant dans ce parcours (l'état de navigation est
+  // effacé plus bas : lu une seule fois).
+  const [justCreated] = useState(() => !!(location.state as { justCreated?: boolean } | null)?.justCreated);
+  const embedded = embedContext().embedded;
 
   const { data: restaurant } = useRestaurant(slug);
 
@@ -336,6 +343,23 @@ export default function Reservation() {
 
   const headerMerchant = booking?.merchant ?? restaurant?.merchant;
 
+  // Mesure d'audience : étape « carte bancaire » affichée
+  useEffect(() => {
+    if (awaitingGuarantee) trackStep("guarantee_view", slug);
+  }, [awaitingGuarantee, slug]);
+
+  // Widget : réservation enregistrée (tout de suite, ou une fois la carte
+  // enregistrée) signalée à la page du restaurant, sans donnée personnelle.
+  useEffect(() => {
+    if (!justCreated || !booking) return;
+    if (booking.status !== "pending" && booking.status !== "confirmed") return;
+    notifyBookingConfirmed(booking.booking_number, {
+      party_size: booking.party_size,
+      date: bookingLocalParts(booking.date_from, timezone).dateKey,
+      status: booking.status,
+    });
+  }, [justCreated, booking, timezone]);
+
   return (
     <div className="min-h-screen bg-background">
       {/* Bandeau de confirmation d'annulation */}
@@ -382,10 +406,10 @@ export default function Reservation() {
         )}
       </AnimatePresence>
 
-      <div className="mx-auto max-w-md px-4 py-6 space-y-6">
+      <div className={cn("mx-auto max-w-md px-4", embedded ? "py-3 space-y-4" : "py-6 space-y-6")}>
         {/* Header */}
-        <div className="rounded-xl bg-card p-4 shadow-sm">
-          <RestaurantHeader merchant={headerMerchant} />
+        <div className={cn("rounded-xl bg-card shadow-sm", embedded ? "p-3" : "p-4")}>
+          <RestaurantHeader merchant={headerMerchant} compact={embedded} />
         </div>
 
         {/* Contenu */}
@@ -404,7 +428,7 @@ export default function Reservation() {
           <div className="rounded-xl bg-card p-8 shadow-sm text-center space-y-3">
             <X className="h-12 w-12 mx-auto text-destructive" />
             <h2 className="text-xl font-bold text-foreground">{error.message}</h2>
-            <Button variant="outline" onClick={() => navigate(`/restaurant/${slug}`)}>
+            <Button variant="outline" onClick={() => navigate(embedPath(`/restaurant/${slug}`))}>
               Retour à l'accueil
             </Button>
           </div>
@@ -586,10 +610,33 @@ export default function Reservation() {
               </div>
             )}
 
+            {/* Widget : récapitulatif gardé ici, page de la réservation dans un nouvel onglet */}
+            {embedded && (
+              <div className="space-y-2">
+                <Button className="w-full" onClick={() => postToParent("wr:close")}>
+                  Terminer
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() =>
+                    window.open(
+                      publicUrl(`/restaurant/${slug}/booking/${encodeURIComponent(booking.booking_number)}`),
+                      "_blank",
+                      "noopener,noreferrer"
+                    )
+                  }
+                >
+                  <ExternalLink className="h-4 w-4 mr-1.5" />
+                  Voir ma réservation
+                </Button>
+              </div>
+            )}
+
             <Button
               variant="ghost"
               className="w-full text-muted-foreground"
-              onClick={() => navigate(`/restaurant/${slug}`)}
+              onClick={() => navigate(embedPath(`/restaurant/${slug}`))}
             >
               Nouvelle réservation
             </Button>

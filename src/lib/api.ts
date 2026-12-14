@@ -2,10 +2,8 @@
 // Toutes les réponses sont enveloppées { id, data } ; le succès/l'échec est
 // porté par data.status (métier), pas par le code HTTP.
 
-const DEFAULT_API_BASE_URL = "https://welloresto-api-staging.onrender.com";
-const BASE_URL = (
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? DEFAULT_API_BASE_URL
-).replace(/\/+$/, "");
+import { API_BASE_URL as BASE_URL } from "@/lib/apiBase";
+import { bookingOrigin } from "@/lib/audience";
 
 // ---------------------------------------------------------------------------
 // Types (miroir des modèles publics de l'API)
@@ -399,6 +397,8 @@ export async function createBooking(
         customer_tel: customer.phone,
       },
       ...(guaranteeAccepted ? { guarantee_accepted: true } : {}),
+      // Origine : widget ou site, source et site du restaurant (mesure d'audience)
+      ...bookingOrigin(),
     }),
   });
   if (data.status === "guarantee_acceptance_required") {

@@ -14,6 +14,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ApiError, joinWaitlist } from "@/lib/api";
+import { embedPath } from "@/lib/embed";
 import { rememberWaitlistToken } from "@/lib/storage";
 
 interface WaitlistSheetProps {
@@ -36,7 +37,7 @@ export function WaitlistSheet({ slug, partySize, open, onOpenChange }: WaitlistS
     onSuccess: ({ waitlistToken }) => {
       rememberWaitlistToken(slug, waitlistToken);
       onOpenChange(false);
-      navigate(`/restaurant/${slug}/attente/${waitlistToken}`);
+      navigate(embedPath(`/restaurant/${slug}/attente/${waitlistToken}`));
     },
     onError: (e: ApiError) => {
       toast({ title: "Inscription impossible", description: e.message, variant: "destructive" });

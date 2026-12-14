@@ -102,6 +102,11 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 
+  /* Parcours dans le widget : la hauteur suit le contenu (wr:resize) */
+  html.wr-embed .min-h-screen {
+    min-height: 0;
+  }
+
   ::selection {
     @apply bg-primary text-primary-foreground;
   }
