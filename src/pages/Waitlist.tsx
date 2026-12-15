@@ -7,6 +7,8 @@ import { RestaurantHeader } from "@/components/RestaurantHeader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/hooks/use-toast";
+import { formatDate, people, pluralKey, t, tp } from "@/i18n";
+import { tx } from "@/i18n/rich";
 import { cn } from "@/lib/utils";
 import { useRestaurant, useSlug } from "@/hooks/use-restaurant";
 import {
@@ -61,13 +63,10 @@ export default function Waitlist() {
     onSuccess: () => {
       clearWaitlistToken(slug);
       queryClient.invalidateQueries({ queryKey: ["waitlist", slug, token] });
-      toast({
-        title: "Inscription annulée",
-        description: "Vous avez quitté la liste d'attente.",
-      });
+      toast({ title: t("waitlist.left"), description: t("waitlist.leftText") });
     },
     onError: (e: ApiError) => {
-      toast({ title: "Erreur", description: e.message, variant: "destructive" });
+      toast({ title: t("common.error"), description: e.message, variant: "destructive" });
     },
     onSettled: () => setLeaveBanner(false),
   });
@@ -95,21 +94,21 @@ export default function Waitlist() {
             <div className="mx-auto max-w-md flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
-                <p className="text-sm font-medium">Quitter la liste d'attente ?</p>
+                <p className="text-sm font-medium">{t("waitlist.leaveQuestion")}</p>
               </div>
               <div className="flex gap-2 shrink-0">
                 <button
                   onClick={() => setLeaveBanner(false)}
                   className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-destructive-foreground/20 hover:bg-destructive-foreground/30 transition-colors"
                 >
-                  Non
+                  {t("common.no")}
                 </button>
                 <button
                   onClick={() => leaveMutation.mutate()}
                   disabled={leaveMutation.isPending}
                   className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-destructive-foreground text-destructive hover:opacity-90 transition-colors"
                 >
-                  Oui, quitter
+                  {t("waitlist.leaveYes")}
                 </button>
               </div>
             </div>
@@ -136,7 +135,7 @@ export default function Waitlist() {
             <X className="h-12 w-12 mx-auto text-destructive" />
             <h2 className="text-xl font-bold text-foreground">{error.message}</h2>
             <Button variant="outline" onClick={() => navigate(embedPath(`/restaurant/${slug}`))}>
-              Retour à l'accueil
+              {t("common.backHome")}
             </Button>
           </div>
         ) : entry ? (
@@ -154,11 +153,10 @@ export default function Waitlist() {
                     <WaitingDots />
                   </div>
                   <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                    Vous êtes sur la liste
+                    {t("waitlist.waitingTitle")}
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    {entry.customer_name}, le restaurant vous préviendra par SMS dès qu'une table
-                    se libère. Gardez cette page ouverte pour suivre votre position.
+                    {t("waitlist.waitingText", { name: entry.customer_name })}
                   </p>
                 </>
               )}
@@ -173,21 +171,18 @@ export default function Waitlist() {
                     <BellRing className="h-8 w-8 text-[hsl(152,94%,39%)]" />
                   </motion.div>
                   <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                    Votre table est prête !
+                    {t("waitlist.readyTitle")}
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    Présentez-vous à l'accueil du restaurant
-                    {minutesLeft !== null && minutesLeft > 0 ? (
-                      <>
-                        {" "}
-                        dans les{" "}
-                        <span className="font-semibold text-foreground">
-                          {minutesLeft} prochaine{minutesLeft > 1 ? "s" : ""} minute
-                          {minutesLeft > 1 ? "s" : ""}
-                        </span>
-                      </>
-                    ) : null}
-                    .
+                    {minutesLeft !== null && minutesLeft > 0
+                      ? tx(pluralKey("waitlist.readyWithin", minutesLeft), {
+                          deadline: (
+                            <span className="font-semibold text-foreground">
+                              {tp("waitlist.deadline", minutesLeft)}
+                            </span>
+                          ),
+                        })
+                      : t("waitlist.ready")}
                   </p>
                 </>
               )}
@@ -198,9 +193,9 @@ export default function Waitlist() {
                     <Check className="h-8 w-8 text-[hsl(152,94%,39%)]" />
                   </div>
                   <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                    Vous êtes installés
+                    {t("waitlist.seatedTitle")}
                   </h2>
-                  <p className="text-sm text-muted-foreground">Bon appétit !</p>
+                  <p className="text-sm text-muted-foreground">{t("common.enjoyMeal")}</p>
                 </>
               )}
 
@@ -210,11 +205,9 @@ export default function Waitlist() {
                     <X className="h-8 w-8 text-muted-foreground" />
                   </div>
                   <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                    Inscription clôturée
+                    {t("waitlist.closedTitle")}
                   </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Cette inscription en liste d'attente n'est plus active.
-                  </p>
+                  <p className="text-sm text-muted-foreground">{t("waitlist.closedText")}</p>
                 </>
               )}
             </div>
@@ -226,10 +219,8 @@ export default function Waitlist() {
                   <Users className="h-4 w-4 text-muted-foreground" />
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Convives</p>
-                  <p className="text-sm font-semibold text-foreground">
-                    {entry.party_size} personne{entry.party_size > 1 ? "s" : ""}
-                  </p>
+                  <p className="text-xs text-muted-foreground">{t("common.guests")}</p>
+                  <p className="text-sm font-semibold text-foreground">{people(entry.party_size)}</p>
                 </div>
               </div>
               {(() => {
@@ -240,9 +231,9 @@ export default function Waitlist() {
                       <Clock className="h-4 w-4 text-muted-foreground" />
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">Inscrit à</p>
+                      <p className="text-xs text-muted-foreground">{t("waitlist.joinedAt")}</p>
                       <p className="text-sm font-semibold text-foreground">
-                        {created.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                        {formatDate(created, { hour: "2-digit", minute: "2-digit" })}
                       </p>
                     </div>
                   </div>
@@ -252,7 +243,7 @@ export default function Waitlist() {
 
             {active && (
               <p className="text-center text-xs text-muted-foreground">
-                Actualisation automatique toutes les 15 secondes
+                {t("waitlist.autoRefresh")}
               </p>
             )}
 
@@ -263,7 +254,7 @@ export default function Waitlist() {
                 className="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
                 onClick={() => setLeaveBanner(true)}
               >
-                Quitter la liste d'attente
+                {t("waitlist.leave")}
               </Button>
             )}
             <Button
@@ -271,7 +262,7 @@ export default function Waitlist() {
               className={cn("w-full text-muted-foreground")}
               onClick={() => navigate(embedPath(`/restaurant/${slug}`))}
             >
-              Réserver une table
+              {t("common.bookTable")}
             </Button>
           </motion.div>
         ) : null}

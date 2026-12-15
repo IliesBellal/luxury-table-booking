@@ -4,6 +4,7 @@ import { CreditCard, Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 interface BookingFormProps {
@@ -29,7 +30,7 @@ export function BookingForm({
   onSubmit,
   isSubmitting,
   defaultValues,
-  submitLabel = "Confirmer la réservation",
+  submitLabel,
   guaranteePolicy,
 }: BookingFormProps) {
   const [form, setForm] = useState<Omit<BookingFormData, "guaranteeAccepted">>({
@@ -46,13 +47,13 @@ export function BookingForm({
 
   function validate(): boolean {
     const e: typeof errors = {};
-    if (!form.firstName.trim()) e.firstName = "Requis";
-    if (!form.lastName.trim()) e.lastName = "Requis";
-    if (!form.email.trim()) e.email = "Requis";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = "Email invalide";
-    if (!form.phone.trim()) e.phone = "Requis";
-    else if (!/^\+?[\d\s\-()]{7,20}$/.test(form.phone)) e.phone = "Numéro invalide";
-    if (guaranteePolicy && !accepted) e.guaranteeAccepted = "Merci d'accepter ces conditions pour continuer";
+    if (!form.firstName.trim()) e.firstName = t("common.required");
+    if (!form.lastName.trim()) e.lastName = t("common.required");
+    if (!form.email.trim()) e.email = t("common.required");
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = t("form.invalidEmail");
+    if (!form.phone.trim()) e.phone = t("common.required");
+    else if (!/^\+?[\d\s\-()]{7,20}$/.test(form.phone)) e.phone = t("common.invalidPhone");
+    if (guaranteePolicy && !accepted) e.guaranteeAccepted = t("form.acceptRequired");
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -84,18 +85,18 @@ export function BookingForm({
       className="space-y-5"
     >
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Prénom" error={errors.firstName}>
+        <Field label={t("form.firstName")} error={errors.firstName}>
           <Input
-            placeholder="Jean"
+            placeholder={t("form.firstNamePlaceholder")}
             autoComplete="given-name"
             value={form.firstName}
             onChange={(e) => update("firstName", e.target.value)}
             maxLength={100}
           />
         </Field>
-        <Field label="Nom" error={errors.lastName}>
+        <Field label={t("form.lastName")} error={errors.lastName}>
           <Input
-            placeholder="Dupont"
+            placeholder={t("form.lastNamePlaceholder")}
             autoComplete="family-name"
             value={form.lastName}
             onChange={(e) => update("lastName", e.target.value)}
@@ -104,10 +105,10 @@ export function BookingForm({
         </Field>
       </div>
 
-      <Field label="Email" error={errors.email}>
+      <Field label={t("form.email")} error={errors.email}>
         <Input
           type="email"
-          placeholder="jean@email.com"
+          placeholder={t("form.emailPlaceholder")}
           autoComplete="email"
           inputMode="email"
           value={form.email}
@@ -116,10 +117,10 @@ export function BookingForm({
         />
       </Field>
 
-      <Field label="Téléphone" error={errors.phone}>
+      <Field label={t("common.phone")} error={errors.phone}>
         <Input
           type="tel"
-          placeholder="+33 6 12 34 56 78"
+          placeholder={t("common.phonePlaceholder")}
           autoComplete="tel"
           inputMode="tel"
           value={form.phone}
@@ -128,9 +129,9 @@ export function BookingForm({
         />
       </Field>
 
-      <Field label="Remarque (optionnel)">
+      <Field label={t("common.noteOptional")}>
         <Textarea
-          placeholder="Allergies, occasion spéciale…"
+          placeholder={t("common.notePlaceholder")}
           value={form.notes}
           onChange={(e) => update("notes", e.target.value)}
           maxLength={500}
@@ -142,11 +143,10 @@ export function BookingForm({
         <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-3">
           <div className="flex items-center gap-2">
             <CreditCard className="h-4 w-4 text-muted-foreground" />
-            <p className="text-sm font-semibold text-foreground">Empreinte bancaire</p>
+            <p className="text-sm font-semibold text-foreground">{t("guarantee.title")}</p>
           </div>
           <p className="text-sm text-muted-foreground">
-            Le restaurant demande l'enregistrement d'une carte bancaire pour garantir votre table.{" "}
-            {guaranteePolicy}
+            {t("form.guaranteeIntro")} {guaranteePolicy}
           </p>
           <label className="flex items-start gap-3 cursor-pointer">
             <Checkbox
@@ -156,11 +156,9 @@ export function BookingForm({
                 if (errors.guaranteeAccepted) setErrors((p) => ({ ...p, guaranteeAccepted: undefined }));
               }}
               className="mt-0.5"
-              aria-label="J'accepte ces conditions et l'enregistrement de ma carte."
+              aria-label={t("form.accept")}
             />
-            <span className="text-sm text-foreground">
-              J'accepte ces conditions et l'enregistrement de ma carte.
-            </span>
+            <span className="text-sm text-foreground">{t("form.accept")}</span>
           </label>
           {errors.guaranteeAccepted && (
             <p className="text-xs text-destructive">{errors.guaranteeAccepted}</p>
@@ -180,10 +178,10 @@ export function BookingForm({
       >
         {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
         {isSubmitting
-          ? "Envoi en cours…"
+          ? t("form.sending")
           : guaranteePolicy
-            ? "Continuer vers le paiement sécurisé"
-            : submitLabel}
+            ? t("form.toPayment")
+            : submitLabel ?? t("form.submit")}
       </button>
     </motion.form>
   );

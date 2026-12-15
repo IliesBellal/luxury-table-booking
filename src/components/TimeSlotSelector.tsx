@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
+import { t } from "@/i18n";
 
 interface Slot {
   time: string;
@@ -31,9 +32,7 @@ function groupSlots(slots: Slot[]): Slot[][] {
 export function TimeSlotSelector({ slots, selected, onSelect }: TimeSlotSelectorProps) {
   if (slots.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground text-center py-8">
-        Aucun créneau disponible pour cette date.
-      </p>
+      <p className="text-sm text-muted-foreground text-center py-8">{t("slots.none")}</p>
     );
   }
 

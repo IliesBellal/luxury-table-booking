@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { fr } from "date-fns/locale";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, Hourglass, SearchX } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
@@ -18,6 +17,8 @@ import { cn } from "@/lib/utils";
 import { trackStep } from "@/lib/audience";
 import { embedContext, embedPath } from "@/lib/embed";
 import { toast } from "@/hooks/use-toast";
+import { formatDate, people, t } from "@/i18n";
+import { calendarLocaleProps } from "@/i18n/dates";
 import { useRestaurant, useSlug } from "@/hooks/use-restaurant";
 import {
   ApiError,
@@ -27,7 +28,7 @@ import {
   toDateKey,
   type ApiSlot,
 } from "@/lib/api";
-import { GUARANTEE_POLICY_FALLBACK, guaranteeApplies, guaranteePolicyText } from "@/lib/guarantee";
+import { guaranteeApplies, guaranteePolicyFallback, guaranteePolicyText } from "@/lib/guarantee";
 import { getWaitlistToken, rememberBooking } from "@/lib/storage";
 
 type Step = 1 | 2 | 3;
@@ -85,7 +86,7 @@ export default function Index() {
   // Empreinte bancaire : texte à accepter avant de réserver (aperçu calculé,
   // remplacé par celui de l'API s'il est connu).
   const guaranteePolicy = useMemo(() => {
-    if (apiPolicy && apiPolicy.guests === guests) return apiPolicy.text || GUARANTEE_POLICY_FALLBACK;
+    if (apiPolicy && apiPolicy.guests === guests) return apiPolicy.text || guaranteePolicyFallback();
     if (restaurant?.guarantee && guaranteeApplies(restaurant.guarantee, guests)) {
       return guaranteePolicyText(restaurant.guarantee, guests);
     }
@@ -158,7 +159,7 @@ export default function Index() {
           text: e.policyText || (restaurant?.guarantee ? guaranteePolicyText(restaurant.guarantee, guests) : ""),
         });
         queryClient.invalidateQueries({ queryKey: ["open-hours", slug] });
-        toast({ title: "Carte bancaire demandée", description: e.message });
+        toast({ title: t("booking.cardRequested"), description: e.message });
         return;
       }
       if (e.code === "slot_unavailable") {
@@ -166,7 +167,7 @@ export default function Index() {
         setStep(2);
         refetchSlots();
       }
-      toast({ title: "Erreur", description: e.message, variant: "destructive" });
+      toast({ title: t("common.error"), description: e.message, variant: "destructive" });
     },
   });
 
@@ -192,12 +193,7 @@ export default function Index() {
   }, [step]);
 
   const formattedDate = useMemo(
-    () =>
-      date?.toLocaleDateString("fr-FR", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-      }),
+    () => (date ? formatDate(date, { weekday: "long", day: "numeric", month: "long" }) : ""),
     [date]
   );
 
@@ -208,7 +204,7 @@ export default function Index() {
         <div className="mx-auto max-w-md px-4 py-6">
           <div className="rounded-xl bg-card p-8 shadow-sm text-center space-y-3">
             <SearchX className="h-12 w-12 mx-auto text-muted-foreground" />
-            <h2 className="text-xl font-bold text-foreground">Restaurant introuvable</h2>
+            <h2 className="text-xl font-bold text-foreground">{t("booking.restaurantNotFound")}</h2>
             <p className="text-sm text-muted-foreground">{restaurantError.message}</p>
           </div>
         </div>
@@ -224,7 +220,7 @@ export default function Index() {
           {step > 1 && (
             <button
               onClick={handleBack}
-              aria-label="Retour"
+              aria-label={t("common.back")}
               className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary transition-colors"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -276,28 +272,21 @@ export default function Index() {
                       <Hourglass className="h-4 w-4 text-[hsl(45,80%,35%)]" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground">
-                        Vous êtes sur la liste d'attente
-                      </p>
-                      <p className="text-xs text-muted-foreground">Voir ma position →</p>
+                      <p className="text-sm font-semibold text-foreground">{t("booking.onWaitlist")}</p>
+                      <p className="text-xs text-muted-foreground">{t("booking.seePosition")}</p>
                     </div>
                   </button>
                 )}
 
                 <div className="space-y-1 px-1">
                   <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                    Réserver une table
+                    {t("common.bookTable")}
                   </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Pour une réservation de plus de {maxGuests} personnes, veuillez contacter
-                    l'établissement.
-                  </p>
+                  <p className="text-sm text-muted-foreground">{t("booking.largeGroups", { max: maxGuests })}</p>
                 </div>
 
                 <div className="rounded-xl bg-card p-5 shadow-sm space-y-3">
-                  <label className="text-sm font-semibold text-foreground">
-                    Nombre de convives
-                  </label>
+                  <label className="text-sm font-semibold text-foreground">{t("common.guestCount")}</label>
                   <GuestSelector value={guests} onChange={setGuests} min={minGuests} max={maxGuests} />
                 </div>
 
@@ -307,7 +296,7 @@ export default function Index() {
                     selected={date}
                     onSelect={setDate}
                     disabled={isDisabledDay}
-                    locale={fr}
+                    {...calendarLocaleProps()}
                     className={cn("p-0 pointer-events-auto")}
                     classNames={{
                       day_today: "ring-1 ring-primary/40 text-foreground font-semibold",
@@ -327,7 +316,7 @@ export default function Index() {
                       : "bg-muted text-muted-foreground cursor-not-allowed"
                   )}
                 >
-                  {date ? `Trouver une table — ${formattedDate}` : "Sélectionnez une date"}
+                  {date ? t("booking.findTable", { date: formattedDate }) : t("common.selectDate")}
                 </button>
 
                 <FindBooking slug={slug} />
@@ -347,10 +336,10 @@ export default function Index() {
               >
                 <div className="space-y-1 px-1">
                   <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                    Choisissez un horaire
+                    {t("booking.chooseTime")}
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    Pour {guests} personne{guests > 1 ? "s" : ""} le {formattedDate}.
+                    {t("common.forPeopleOn", { people: people(guests), date: formattedDate })}
                   </p>
                 </div>
 
@@ -365,7 +354,7 @@ export default function Index() {
                     <div className="text-center py-6 space-y-3">
                       <p className="text-sm text-muted-foreground">{slotsError.message}</p>
                       <Button variant="outline" size="sm" onClick={() => refetchSlots()}>
-                        Réessayer
+                        {t("common.retry")}
                       </Button>
                     </div>
                   ) : (
@@ -383,12 +372,9 @@ export default function Index() {
                     <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-secondary">
                       <Hourglass className="h-5 w-5 text-muted-foreground" />
                     </div>
-                    <p className="text-sm text-muted-foreground">
-                      Complet ce jour-là ? Inscrivez-vous sur la liste d'attente et soyez prévenu
-                      dès qu'une table se libère.
-                    </p>
+                    <p className="text-sm text-muted-foreground">{t("booking.fullDay")}</p>
                     <Button variant="outline" className="w-full" onClick={() => setWaitlistOpen(true)}>
-                      Rejoindre la liste d'attente
+                      {t("waitlist.join")}
                     </Button>
                   </div>
                 )}
@@ -403,7 +389,7 @@ export default function Index() {
                       : "bg-muted text-muted-foreground cursor-not-allowed"
                   )}
                 >
-                  {selectedSlot ? `Continuer — ${selectedSlot}` : "Sélectionnez un horaire"}
+                  {selectedSlot ? t("booking.continue", { time: selectedSlot }) : t("common.selectTime")}
                 </button>
               </motion.div>
             )}
@@ -421,10 +407,10 @@ export default function Index() {
               >
                 <div className="space-y-1 px-1">
                   <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                    Vos coordonnées
+                    {t("booking.yourDetails")}
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    {guests} personne{guests > 1 ? "s" : ""} · {formattedDate} · {selectedSlot}
+                    {t("booking.summary", { people: people(guests), date: formattedDate, time: selectedSlot ?? "" })}
                   </p>
                 </div>
 

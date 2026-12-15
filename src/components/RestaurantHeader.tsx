@@ -9,6 +9,7 @@ import {
   DrawerDescription,
 } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatDate, t } from "@/i18n";
 import type { Merchant, MerchantPublic } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,16 @@ interface RestaurantHeaderProps {
   compact?: boolean;
 }
 
+// Clés des horaires renvoyés par l'API (open_hours), du lundi au dimanche ;
+// le nom du jour affiché vient d'Intl, dans la langue du parcours.
 const WEEK_ORDER = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+
+/** Nom du jour (0 = lundi), « Lundi » en français. */
+function dayName(index: number): string {
+  // 2024-01-01 était un lundi.
+  const name = formatDate(new Date(2024, 0, 1 + index), { weekday: "long" });
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
 
 export function RestaurantHeader({ merchant, handicapAccess, compact }: RestaurantHeaderProps) {
   const logoSize = compact ? "h-9 w-9" : "h-12 w-12";
@@ -66,14 +76,14 @@ export function RestaurantHeader({ merchant, handicapAccess, compact }: Restaura
 
       <Drawer>
         <DrawerTrigger asChild>
-          <Button variant="ghost" size="icon" className="text-muted-foreground shrink-0">
+          <Button variant="ghost" size="icon" className="text-muted-foreground shrink-0" aria-label={t("restaurant.info")}>
             <Info className="h-5 w-5" />
           </Button>
         </DrawerTrigger>
         <DrawerContent>
           <DrawerHeader>
             <DrawerTitle>{merchant.business_name}</DrawerTitle>
-            <DrawerDescription>Informations sur l'établissement</DrawerDescription>
+            <DrawerDescription>{t("restaurant.info")}</DrawerDescription>
           </DrawerHeader>
           <div className="space-y-4 px-4 pb-8">
             <div className="flex items-start gap-3">
@@ -96,16 +106,18 @@ export function RestaurantHeader({ merchant, handicapAccess, compact }: Restaura
             {handicapAccess && (
               <div className="flex items-center gap-3">
                 <Accessibility className="h-5 w-5 shrink-0 text-muted-foreground" />
-                <p className="text-sm text-foreground">Accès personnes à mobilité réduite</p>
+                <p className="text-sm text-foreground">{t("restaurant.accessibility")}</p>
               </div>
             )}
             {openHours && (
               <div className="flex items-start gap-3">
                 <Clock className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
                 <div className="space-y-1">
-                  {WEEK_ORDER.filter((day) => openHours[day]).map((day) => (
+                  {WEEK_ORDER.map((day, index) => ({ day, index }))
+                    .filter(({ day }) => openHours[day])
+                    .map(({ day, index }) => (
                     <p key={day} className="text-sm text-foreground">
-                      <span className="font-medium">{day}</span>{" "}
+                      <span className="font-medium">{dayName(index)}</span>{" "}
                       <span className="text-muted-foreground">{openHours[day]}</span>
                     </p>
                   ))}

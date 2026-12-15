@@ -1,6 +1,7 @@
 // Génération d'événements calendrier (fichier .ics + lien Google Calendar)
 // à partir d'une réservation publique.
 
+import { people, t } from "@/i18n";
 import type { BookingPublic } from "@/lib/api";
 
 interface CalendarEvent {
@@ -37,11 +38,11 @@ function toCalendarEvent(booking: BookingPublic): CalendarEvent {
   return {
     startUtc,
     endUtc,
-    title: `Réservation — ${merchant.business_name}`,
+    title: t("agenda.title", { restaurant: merchant.business_name }),
     description: [
-      `Réservation n° ${booking.booking_number}`,
-      `${booking.party_size} personne${booking.party_size > 1 ? "s" : ""}`,
-      merchant.phone ? `Restaurant : ${merchant.phone}` : "",
+      t("agenda.number", { number: booking.booking_number }),
+      people(booking.party_size),
+      merchant.phone ? t("agenda.restaurantPhone", { phone: merchant.phone }) : "",
     ]
       .filter(Boolean)
       .join("\n"),

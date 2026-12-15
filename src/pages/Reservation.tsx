@@ -20,7 +20,6 @@ import {
   CreditCard,
   ExternalLink,
 } from "lucide-react";
-import { fr } from "date-fns/locale";
 import { AnimatedCheck } from "@/components/AnimatedCheck";
 import { RestaurantHeader } from "@/components/RestaurantHeader";
 import { GuestSelector } from "@/components/GuestSelector";
@@ -44,6 +43,9 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
+import { formatDate, people, t, tp, type MessageKey } from "@/i18n";
+import { calendarLocaleProps } from "@/i18n/dates";
+import { tx } from "@/i18n/rich";
 import { cn } from "@/lib/utils";
 import { useRestaurant, useSlug } from "@/hooks/use-restaurant";
 import {
@@ -69,8 +71,8 @@ interface StatusScreen {
   icon: React.ElementType;
   iconClass: string;
   bubbleClass: string;
-  title: string;
-  subtitle?: string;
+  title: MessageKey;
+  subtitle?: MessageKey;
 }
 
 const STATUS_SCREENS: Record<BookingStatus, StatusScreen> = {
@@ -78,56 +80,56 @@ const STATUS_SCREENS: Record<BookingStatus, StatusScreen> = {
     icon: Hourglass,
     iconClass: "text-[hsl(45,80%,35%)]",
     bubbleClass: "bg-[hsl(45,93%,47%)]/10",
-    title: "Demande envoyée !",
-    subtitle: "Le restaurant confirme votre réservation très prochainement.",
+    title: "screen.pending.title",
+    subtitle: "screen.pending.subtitle",
   },
   confirmed: {
     icon: Check,
     iconClass: "text-[hsl(152,94%,39%)]",
     bubbleClass: "bg-[hsl(152,94%,39%)]/10",
-    title: "Réservation confirmée !",
-    subtitle: "Nous avons hâte de vous accueillir.",
+    title: "screen.confirmed.title",
+    subtitle: "screen.confirmed.subtitle",
   },
   seated: {
     icon: UtensilsCrossed,
     iconClass: "text-[hsl(210,90%,45%)]",
     bubbleClass: "bg-[hsl(210,90%,50%)]/10",
-    title: "Vous êtes à table",
-    subtitle: "Bon appétit !",
+    title: "screen.seated.title",
+    subtitle: "common.enjoyMeal",
   },
   completed: {
     icon: Sparkles,
     iconClass: "text-foreground",
     bubbleClass: "bg-secondary",
-    title: "Merci de votre visite !",
-    subtitle: "Au plaisir de vous revoir bientôt.",
+    title: "screen.completed.title",
+    subtitle: "screen.completed.subtitle",
   },
   cancelled: {
     icon: X,
     iconClass: "text-destructive",
     bubbleClass: "bg-destructive/10",
-    title: "Réservation annulée",
+    title: "screen.cancelled.title",
   },
   no_show: {
     icon: Timer,
     iconClass: "text-muted-foreground",
     bubbleClass: "bg-secondary",
-    title: "Réservation non honorée",
-    subtitle: "Cette réservation a été marquée comme absence.",
+    title: "screen.no_show.title",
+    subtitle: "screen.no_show.subtitle",
   },
   denied: {
     icon: Ban,
     iconClass: "text-destructive",
     bubbleClass: "bg-destructive/10",
-    title: "Réservation refusée",
-    subtitle: "Le restaurant n'a pas pu accepter votre demande pour ce créneau.",
+    title: "screen.denied.title",
+    subtitle: "screen.denied.subtitle",
   },
   awaiting_guarantee: {
     icon: CreditCard,
     iconClass: "text-[hsl(45,80%,35%)]",
     bubbleClass: "bg-[hsl(45,93%,47%)]/10",
-    title: "Dernière étape : votre carte",
-    subtitle: "Enregistrez votre carte bancaire pour confirmer votre réservation.",
+    title: "screen.awaiting_guarantee.title",
+    subtitle: "screen.awaiting_guarantee.subtitle",
   },
 };
 
@@ -172,7 +174,7 @@ export default function Reservation() {
   useEffect(() => {
     if (!searchParams.has("guarantee") && !searchParams.has("session_id")) return;
     if (paymentReturned) {
-      toast({ title: "Paiement reçu", description: "Merci, votre règlement a bien été enregistré." });
+      toast({ title: t("reservation.paymentReceived"), description: t("reservation.paymentReceivedText") });
     }
     const next = new URLSearchParams(searchParams);
     next.delete("guarantee");
@@ -190,11 +192,7 @@ export default function Reservation() {
   useEffect(() => {
     const state = location.state as { warning?: string } | null;
     if (state?.warning === "possible_duplicate_same_phone_same_slot") {
-      toast({
-        title: "Réservation similaire détectée",
-        description:
-          "Une réservation avec le même téléphone existe déjà sur ce créneau. Vérifiez vos réservations pour éviter un doublon.",
-      });
+      toast({ title: t("reservation.duplicateTitle"), description: t("reservation.duplicateText") });
       // Nettoie le state pour ne pas re-toaster au refresh
       window.history.replaceState({}, "");
     }
@@ -236,11 +234,9 @@ export default function Reservation() {
       queryClient.invalidateQueries({ queryKey: ["availability", slug] });
       setEditOpen(false);
       toast({
-        title: "Réservation modifiée",
+        title: t("reservation.updated"),
         description:
-          updated.status === "pending"
-            ? "Votre demande a été mise à jour et attend la confirmation du restaurant."
-            : "Votre réservation a été mise à jour.",
+          updated.status === "pending" ? t("reservation.updatedPending") : t("reservation.updatedText"),
       });
     },
     onError: (e: ApiError) => {
@@ -252,7 +248,7 @@ export default function Reservation() {
         setEditOpen(false);
         queryClient.invalidateQueries({ queryKey: ["booking", slug, bookingNumber] });
       }
-      toast({ title: "Erreur", description: e.message, variant: "destructive" });
+      toast({ title: t("common.error"), description: e.message, variant: "destructive" });
     },
   });
 
@@ -260,16 +256,13 @@ export default function Reservation() {
     mutationFn: () => cancelBooking(slug, booking!.booking_number),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["booking", slug, bookingNumber] });
-      toast({
-        title: "Réservation annulée",
-        description: "Votre réservation a bien été annulée.",
-      });
+      toast({ title: t("reservation.cancelled"), description: t("reservation.cancelledText") });
     },
     onError: (e: ApiError) => {
       if (e.code === "too_late_to_edit") {
         queryClient.invalidateQueries({ queryKey: ["booking", slug, bookingNumber] });
       }
-      toast({ title: "Erreur", description: e.message, variant: "destructive" });
+      toast({ title: t("common.error"), description: e.message, variant: "destructive" });
     },
     onSettled: () => setCancelBanner(false),
   });
@@ -332,12 +325,7 @@ export default function Reservation() {
     (booking.status === "confirmed" || booking.status === "pending");
 
   const editFormattedDate = useMemo(
-    () =>
-      editDate?.toLocaleDateString("fr-FR", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-      }),
+    () => (editDate ? formatDate(editDate, { weekday: "long", day: "numeric", month: "long" }) : ""),
     [editDate]
   );
 
@@ -382,7 +370,7 @@ export default function Reservation() {
                         !!booking?.guarantee?.auto_charge,
                         restaurant?.guarantee?.auto_charge_delay_days,
                       )
-                    : "Annuler cette réservation ? Cette action est irréversible."}
+                    : t("reservation.cancelQuestion")}
                 </p>
               </div>
               <div className="flex gap-2 shrink-0">
@@ -390,7 +378,7 @@ export default function Reservation() {
                   onClick={() => setCancelBanner(false)}
                   className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-destructive-foreground/20 hover:bg-destructive-foreground/30 transition-colors"
                 >
-                  Non
+                  {t("common.no")}
                 </button>
                 <button
                   onClick={() => cancelMutation.mutate()}
@@ -398,7 +386,7 @@ export default function Reservation() {
                   className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-destructive-foreground text-destructive hover:opacity-90 transition-colors disabled:opacity-70"
                 >
                   {cancelMutation.isPending && <Loader2 className="h-3 w-3 animate-spin" />}
-                  {cancelMutation.isPending ? "Annulation…" : "Oui, annuler"}
+                  {cancelMutation.isPending ? t("reservation.cancelling") : t("reservation.cancelYes")}
                 </button>
               </div>
             </div>
@@ -429,7 +417,7 @@ export default function Reservation() {
             <X className="h-12 w-12 mx-auto text-destructive" />
             <h2 className="text-xl font-bold text-foreground">{error.message}</h2>
             <Button variant="outline" onClick={() => navigate(embedPath(`/restaurant/${slug}`))}>
-              Retour à l'accueil
+              {t("common.backHome")}
             </Button>
           </div>
         ) : booking && screen ? (
@@ -454,11 +442,11 @@ export default function Reservation() {
                 </div>
               )}
               <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                {screen.title}
+                {t(screen.title)}
               </h2>
               <StatusBadge status={booking.status} />
               {screen.subtitle && (
-                <p className="text-sm text-muted-foreground">{screen.subtitle}</p>
+                <p className="text-sm text-muted-foreground">{t(screen.subtitle)}</p>
               )}
             </div>
 
@@ -489,7 +477,7 @@ export default function Reservation() {
             <div className="rounded-xl bg-card shadow-sm overflow-hidden">
               <div className="p-5 text-center space-y-1">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                  Réservation n°
+                  {t("reservation.number")}
                 </p>
                 <p className="font-mono text-2xl font-extrabold tracking-widest text-foreground">
                   {booking.booking_number}
@@ -504,24 +492,20 @@ export default function Reservation() {
               </div>
 
               <div className="p-5 space-y-4">
-                <DetailRow icon={CalendarDays} label="Date" value={formattedDate} />
+                <DetailRow icon={CalendarDays} label={t("reservation.date")} value={formattedDate} />
                 <DetailRow
                   icon={Clock}
-                  label="Heure"
+                  label={t("reservation.time")}
                   value={
                     booking.duration_minutes > 0
-                      ? `${formattedTime} · ${booking.duration_minutes} min`
+                      ? t("reservation.timeWithDuration", { time: formattedTime, minutes: booking.duration_minutes })
                       : formattedTime
                   }
                 />
-                <DetailRow
-                  icon={Users}
-                  label="Convives"
-                  value={`${booking.party_size} personne${booking.party_size > 1 ? "s" : ""}`}
-                />
+                <DetailRow icon={Users} label={t("common.guests")} value={people(booking.party_size)} />
                 {booking.comment && (
                   <div className="pt-2 border-t border-border">
-                    <p className="text-xs text-muted-foreground">Remarque</p>
+                    <p className="text-xs text-muted-foreground">{t("reservation.note")}</p>
                     <p className="text-sm text-foreground mt-1">{booking.comment}</p>
                   </div>
                 )}
@@ -535,7 +519,7 @@ export default function Reservation() {
               <div className="rounded-xl bg-card p-4 shadow-sm space-y-3">
                 <div className="flex items-center gap-2">
                   <CalendarPlus className="h-4 w-4 text-muted-foreground" />
-                  <p className="text-sm font-semibold text-foreground">Ajouter à mon agenda</p>
+                  <p className="text-sm font-semibold text-foreground">{t("reservation.addToCalendar")}</p>
                 </div>
                 <div className="flex gap-2">
                   <Button
@@ -546,7 +530,7 @@ export default function Reservation() {
                       window.open(googleCalendarUrl(booking), "_blank", "noopener,noreferrer")
                     }
                   >
-                    Google Agenda
+                    {t("reservation.googleCalendar")}
                   </Button>
                   <Button
                     variant="outline"
@@ -555,7 +539,7 @@ export default function Reservation() {
                     onClick={() => downloadIcs(booking)}
                   >
                     <Download className="h-3.5 w-3.5 mr-1.5" />
-                    Apple / Outlook
+                    {t("reservation.otherCalendars")}
                   </Button>
                 </div>
               </div>
@@ -565,18 +549,15 @@ export default function Reservation() {
             {showLimitMessage && (
               <div className="rounded-xl bg-muted p-4 text-center">
                 <p className="text-sm text-muted-foreground">
-                  Cette réservation ne peut plus être modifiée en ligne. Pour tout changement,
-                  contactez le restaurant
-                  {headerMerchant?.phone ? (
-                    <>
-                      {" "}
-                      au{" "}
-                      <a href={`tel:${headerMerchant.phone}`} className="font-semibold underline">
-                        {headerMerchant.phone}
-                      </a>
-                    </>
-                  ) : null}
-                  .
+                  {headerMerchant?.phone
+                    ? tx("reservation.lockedPhone", {
+                        phone: (
+                          <a href={`tel:${headerMerchant.phone}`} className="font-semibold underline">
+                            {headerMerchant.phone}
+                          </a>
+                        ),
+                      })
+                    : t("reservation.locked")}
                 </p>
               </div>
             )}
@@ -587,7 +568,7 @@ export default function Reservation() {
                 <div className="flex gap-3">
                   {booking.modifiable && !awaitingGuarantee && (
                     <Button variant="outline" className="flex-1" onClick={openEdit}>
-                      Modifier
+                      {t("reservation.modify")}
                     </Button>
                   )}
                   {booking.cancelable && (
@@ -596,15 +577,15 @@ export default function Reservation() {
                       className="flex-1 text-destructive hover:text-destructive hover:bg-destructive/10"
                       onClick={() => setCancelBanner(true)}
                     >
-                      Annuler
+                      {t("reservation.cancel")}
                     </Button>
                   )}
                 </div>
                 {booking.modifiable && !awaitingGuarantee && booking.remaining_updates < 3 && (
                   <p className="text-center text-xs text-muted-foreground">
                     {booking.remaining_updates > 0
-                      ? `Encore ${booking.remaining_updates} modification${booking.remaining_updates > 1 ? "s" : ""} possible${booking.remaining_updates > 1 ? "s" : ""}`
-                      : "Plus aucune modification possible"}
+                      ? tp("reservation.remainingUpdates", booking.remaining_updates)
+                      : t("reservation.noMoreUpdates")}
                   </p>
                 )}
               </div>
@@ -614,7 +595,7 @@ export default function Reservation() {
             {embedded && (
               <div className="space-y-2">
                 <Button className="w-full" onClick={() => postToParent("wr:close")}>
-                  Terminer
+                  {t("reservation.finish")}
                 </Button>
                 <Button
                   variant="outline"
@@ -628,7 +609,7 @@ export default function Reservation() {
                   }
                 >
                   <ExternalLink className="h-4 w-4 mr-1.5" />
-                  Voir ma réservation
+                  {t("reservation.viewBooking")}
                 </Button>
               </div>
             )}
@@ -638,7 +619,7 @@ export default function Reservation() {
               className="w-full text-muted-foreground"
               onClick={() => navigate(embedPath(`/restaurant/${slug}`))}
             >
-              Nouvelle réservation
+              {t("reservation.newBooking")}
             </Button>
           </motion.div>
         ) : null}
@@ -651,10 +632,8 @@ export default function Reservation() {
           className="h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-t-none sm:h-full sm:max-w-md"
         >
           <SheetHeader className="text-left">
-            <SheetTitle>Modifier la réservation</SheetTitle>
-            <SheetDescription>
-              Changez la date, l'horaire, le nombre de convives ou votre remarque.
-            </SheetDescription>
+            <SheetTitle>{t("reservation.editTitle")}</SheetTitle>
+            <SheetDescription>{t("reservation.editDescription")}</SheetDescription>
           </SheetHeader>
 
           <div className="mt-6 space-y-6">
@@ -669,9 +648,7 @@ export default function Reservation() {
                   className="space-y-5"
                 >
                   <div className="space-y-3">
-                    <label className="text-sm font-semibold text-foreground">
-                      Nombre de convives
-                    </label>
+                    <label className="text-sm font-semibold text-foreground">{t("common.guestCount")}</label>
                     <GuestSelector
                       value={editGuests}
                       onChange={setEditGuests}
@@ -686,7 +663,7 @@ export default function Reservation() {
                       selected={editDate}
                       onSelect={setEditDate}
                       disabled={isDisabledDay}
-                      locale={fr}
+                      {...calendarLocaleProps()}
                       className={cn("p-0 pointer-events-auto")}
                       classNames={{
                         day_today: "ring-1 ring-primary/40 text-foreground font-semibold",
@@ -709,9 +686,7 @@ export default function Reservation() {
                         : "bg-muted text-muted-foreground cursor-not-allowed"
                     )}
                   >
-                    {editDate
-                      ? `Voir les créneaux — ${editFormattedDate}`
-                      : "Sélectionnez une date"}
+                    {editDate ? t("reservation.seeSlots", { date: editFormattedDate }) : t("common.selectDate")}
                   </button>
                 </motion.div>
               )}
@@ -730,11 +705,10 @@ export default function Reservation() {
                       onClick={() => setEditStep(1)}
                       className="text-sm text-muted-foreground hover:text-foreground transition-colors mb-2"
                     >
-                      ← Retour
+                      {t("common.backArrow")}
                     </button>
                     <p className="text-sm text-muted-foreground">
-                      Pour {editGuests} personne{editGuests > 1 ? "s" : ""} le{" "}
-                      {editFormattedDate}.
+                      {t("common.forPeopleOn", { people: people(editGuests), date: editFormattedDate })}
                     </p>
                   </div>
 
@@ -748,7 +722,7 @@ export default function Reservation() {
                     <div className="text-center py-6 space-y-3">
                       <p className="text-sm text-muted-foreground">{editSlotsError.message}</p>
                       <Button variant="outline" size="sm" onClick={() => refetchEditSlots()}>
-                        Réessayer
+                        {t("common.retry")}
                       </Button>
                     </div>
                   ) : (
@@ -760,11 +734,9 @@ export default function Reservation() {
                   )}
 
                   <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-foreground">
-                      Remarque (optionnel)
-                    </label>
+                    <label className="text-sm font-semibold text-foreground">{t("common.noteOptional")}</label>
                     <Textarea
-                      placeholder="Allergies, occasion spéciale…"
+                      placeholder={t("common.notePlaceholder")}
                       value={editComment}
                       onChange={(e) => setEditComment(e.target.value)}
                       maxLength={500}
@@ -785,10 +757,10 @@ export default function Reservation() {
                   >
                     {updateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                     {updateMutation.isPending
-                      ? "Enregistrement…"
+                      ? t("reservation.saving")
                       : editSlot
-                        ? `Enregistrer — ${editSlot}`
-                        : "Sélectionnez un horaire"}
+                        ? t("reservation.save", { time: editSlot })
+                        : t("common.selectTime")}
                   </button>
                 </motion.div>
               )}

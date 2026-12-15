@@ -2,6 +2,7 @@
 // Toutes les réponses sont enveloppées { id, data } ; le succès/l'échec est
 // porté par data.status (métier), pas par le code HTTP.
 
+import { hasMessage, intlLocale, t } from "@/i18n";
 import { API_BASE_URL as BASE_URL } from "@/lib/apiBase";
 import { bookingOrigin } from "@/lib/audience";
 
@@ -227,36 +228,21 @@ interface WaitlistPublicData {
 // Erreurs
 // ---------------------------------------------------------------------------
 
-const GENERIC_ERROR = "Une erreur est survenue. Veuillez réessayer.";
-
-const STATUS_MESSAGES: Record<string, string> = {
-  "-1": "Ce restaurant est introuvable ou n'accepte plus de réservations en ligne.",
-  "0": "Cette réservation est introuvable.",
-  "-4": "Les informations envoyées sont invalides.",
-  slot_unavailable: "Ce créneau vient d'être réservé. Merci d'en choisir un autre.",
-  too_late_to_edit: "Le délai pour modifier ou annuler cette réservation est dépassé.",
-  maximum_party_size_reached: "Le nombre de convives dépasse le maximum autorisé.",
-  minimum_party_size_not_reached: "Le nombre de convives est inférieur au minimum requis.",
-  waitlist_disabled: "La liste d'attente n'est pas disponible pour ce restaurant.",
-  waitlist_full: "La liste d'attente est complète pour le moment.",
-  already_closed: "Cette inscription en liste d'attente est déjà clôturée.",
-  network: "Connexion impossible. Vérifiez votre réseau puis réessayez.",
-  guarantee_acceptance_required:
-    "Ce restaurant demande l'enregistrement d'une carte bancaire : merci d'accepter les conditions pour continuer.",
-  guarantee_not_awaiting: "Cette réservation n'attend plus de carte bancaire.",
-  guarantee_not_found: "Aucune carte n'est demandée pour cette réservation.",
-  guarantee_unavailable: "L'enregistrement de la carte n'est pas disponible pour le moment. Réessayez plus tard.",
-  guarantee_stripe_unavailable: "Le service de paiement ne répond pas. Réessayez dans quelques instants.",
-  guarantee_no_payment_due: "Aucun paiement n'est en attente pour cette réservation.",
-  guarantee_already_paid: "Ces frais ont déjà été réglés. Merci !",
-  stripe_unavailable: "Le paiement sécurisé n'a pas pu s'afficher. Réessayez dans quelques instants.",
-};
+/**
+ * Message affiché pour un code renvoyé par l'API (data.status) : texte du
+ * catalogue (errors.<code>), jamais une phrase de l'API ; message générique
+ * pour un code inconnu.
+ */
+export function errorMessage(code: string): string {
+  const key = `errors.${code}`;
+  return hasMessage(key) ? t(key) : t("errors.generic");
+}
 
 export class ApiError extends Error {
   code: string;
 
   constructor(code: string, message?: string) {
-    super(message ?? STATUS_MESSAGES[code] ?? GENERIC_ERROR);
+    super(message ?? errorMessage(code));
     this.name = "ApiError";
     this.code = code;
   }
@@ -551,6 +537,7 @@ export function bookingLocalParts(
       month: "2-digit",
       day: "2-digit",
     }).format(date);
+    // Heure « HH:MM » pour les créneaux (donnée, pas un affichage).
     const time = new Intl.DateTimeFormat("fr-FR", {
       timeZone: timezone,
       hour: "2-digit",
@@ -563,7 +550,7 @@ export function bookingLocalParts(
   }
 }
 
-/** Formatte date_from (RFC3339) dans le fuseau du restaurant */
+/** Formatte date_from (RFC3339) dans le fuseau du restaurant, dans la langue du parcours */
 export function formatBookingDate(
   dateFrom: string,
   timezone: string,
@@ -572,8 +559,8 @@ export function formatBookingDate(
   const date = new Date(dateFrom);
   if (Number.isNaN(date.getTime())) return dateFrom;
   try {
-    return new Intl.DateTimeFormat("fr-FR", { timeZone: timezone, ...options }).format(date);
+    return new Intl.DateTimeFormat(intlLocale(), { timeZone: timezone, ...options }).format(date);
   } catch {
-    return new Intl.DateTimeFormat("fr-FR", options).format(date);
+    return new Intl.DateTimeFormat(intlLocale(), options).format(date);
   }
 }

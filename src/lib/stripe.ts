@@ -1,4 +1,5 @@
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
+import { currentLocale } from "@/i18n";
 
 // Stripe.js pour l'enregistrement de la carte (empreinte bancaire). Clé publique
 // de la plateforme WelloResto (de test sur staging) ; la session Stripe est
@@ -16,12 +17,12 @@ export function stripeConfigured(): boolean {
 /** Instance Stripe.js pour un compte connecté (une seule par compte). null : indisponible. */
 export function getStripe(accountId: string): Promise<Stripe | null> {
   if (!PUBLISHABLE_KEY) {
-    console.error("VITE_STRIPE_PUBLISHABLE_KEY absente : formulaire de carte indisponible.");
+    console.error("VITE_STRIPE_PUBLISHABLE_KEY missing: card form unavailable.");
     return Promise.resolve(null);
   }
   let instance = instances.get(accountId);
   if (!instance) {
-    instance = loadStripe(PUBLISHABLE_KEY, { stripeAccount: accountId, locale: "fr" }).catch((err) => {
+    instance = loadStripe(PUBLISHABLE_KEY, { stripeAccount: accountId, locale: currentLocale() }).catch((err) => {
       // Script bloqué ou réseau coupé : on pourra réessayer.
       console.error("Stripe.js non chargé", err);
       instances.delete(accountId);

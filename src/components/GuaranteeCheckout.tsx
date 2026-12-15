@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { StripeEmbeddedCheckout } from "@stripe/stripe-js";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { getStripe } from "@/lib/stripe";
 
 interface GuaranteeCheckoutProps {
@@ -76,17 +77,15 @@ export function GuaranteeCheckout({
       {state === "loading" && (
         <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Chargement du paiement sécurisé…
+          {t("checkout.loading")}
         </div>
       )}
       {state === "failed" && (
         <div className="space-y-3 py-6 text-center">
-          <p className="text-sm text-muted-foreground">
-            Le paiement sécurisé n'a pas pu s'afficher. Vérifiez votre connexion puis réessayez.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("checkout.failed")}</p>
           <Button variant="outline" size="sm" onClick={onRetry} disabled={retrying}>
             {retrying && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-            Réessayer
+            {t("common.retry")}
           </Button>
         </div>
       )}

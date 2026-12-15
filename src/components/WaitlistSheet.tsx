@@ -12,6 +12,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
+import { t, tp } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { ApiError, joinWaitlist } from "@/lib/api";
 import { embedPath } from "@/lib/embed";
@@ -40,16 +41,16 @@ export function WaitlistSheet({ slug, partySize, open, onOpenChange }: WaitlistS
       navigate(embedPath(`/restaurant/${slug}/attente/${waitlistToken}`));
     },
     onError: (e: ApiError) => {
-      toast({ title: "Inscription impossible", description: e.message, variant: "destructive" });
+      toast({ title: t("waitlist.joinFailed"), description: e.message, variant: "destructive" });
     },
   });
 
   function handleSubmit(ev: React.FormEvent) {
     ev.preventDefault();
     const e: typeof errors = {};
-    if (!name.trim()) e.name = "Requis";
-    if (!phone.trim()) e.phone = "Requis";
-    else if (!/^\+?[\d\s\-()]{7,20}$/.test(phone)) e.phone = "Numéro invalide";
+    if (!name.trim()) e.name = t("common.required");
+    if (!phone.trim()) e.phone = t("common.required");
+    else if (!/^\+?[\d\s\-()]{7,20}$/.test(phone)) e.phone = t("common.invalidPhone");
     setErrors(e);
     if (Object.keys(e).length === 0) joinMutation.mutate();
   }
@@ -61,18 +62,15 @@ export function WaitlistSheet({ slug, partySize, open, onOpenChange }: WaitlistS
         className="rounded-t-2xl sm:rounded-t-none sm:max-w-md overflow-y-auto"
       >
         <SheetHeader className="text-left">
-          <SheetTitle>Rejoindre la liste d'attente</SheetTitle>
-          <SheetDescription>
-            Le restaurant vous préviendra par SMS dès qu'une table pour {partySize} personne
-            {partySize > 1 ? "s" : ""} se libère.
-          </SheetDescription>
+          <SheetTitle>{t("waitlist.join")}</SheetTitle>
+          <SheetDescription>{tp("waitlist.sheetDescription", partySize)}</SheetDescription>
         </SheetHeader>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5 pb-4">
           <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-foreground">Nom complet</label>
+            <label className="text-sm font-semibold text-foreground">{t("waitlist.fullName")}</label>
             <Input
-              placeholder="Jean Dupont"
+              placeholder={t("waitlist.namePlaceholder")}
               autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -82,10 +80,10 @@ export function WaitlistSheet({ slug, partySize, open, onOpenChange }: WaitlistS
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-foreground">Téléphone</label>
+            <label className="text-sm font-semibold text-foreground">{t("common.phone")}</label>
             <Input
               type="tel"
-              placeholder="+33 6 12 34 56 78"
+              placeholder={t("common.phonePlaceholder")}
               autoComplete="tel"
               inputMode="tel"
               value={phone}
@@ -96,9 +94,9 @@ export function WaitlistSheet({ slug, partySize, open, onOpenChange }: WaitlistS
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-foreground">Remarque (optionnel)</label>
+            <label className="text-sm font-semibold text-foreground">{t("common.noteOptional")}</label>
             <Textarea
-              placeholder="Poussette, terrasse de préférence…"
+              placeholder={t("waitlist.notesPlaceholder")}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               maxLength={500}
@@ -117,7 +115,7 @@ export function WaitlistSheet({ slug, partySize, open, onOpenChange }: WaitlistS
             )}
           >
             {joinMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {joinMutation.isPending ? "Inscription…" : "Rejoindre la liste d'attente"}
+            {joinMutation.isPending ? t("waitlist.joining") : t("waitlist.join")}
           </button>
         </form>
       </SheetContent>

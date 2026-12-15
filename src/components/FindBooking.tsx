@@ -8,6 +8,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { embedPath } from "@/lib/embed";
 import { getRememberedBookings } from "@/lib/storage";
@@ -45,10 +46,8 @@ export function FindBooking({ slug }: FindBookingProps) {
                 <Ticket className="h-4 w-4 text-muted-foreground" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">Vous avez déjà réservé ?</p>
-                <p className="text-xs text-muted-foreground">
-                  Consultez, modifiez ou annulez votre réservation
-                </p>
+                <p className="text-sm font-semibold text-foreground">{t("find.title")}</p>
+                <p className="text-xs text-muted-foreground">{t("find.subtitle")}</p>
               </div>
             </div>
             <ChevronDown
@@ -65,7 +64,7 @@ export function FindBooking({ slug }: FindBookingProps) {
             {remembered.length > 0 && (
               <div className="space-y-1.5">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  Sur cet appareil
+                  {t("find.onDevice")}
                 </p>
                 {remembered.map((n) => (
                   <button
@@ -82,22 +81,23 @@ export function FindBooking({ slug }: FindBookingProps) {
 
             <form onSubmit={handleSubmit} className="space-y-2">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                Numéro de réservation
+                {t("find.number")}
               </p>
               <div className="flex gap-2">
                 <Input
-                  placeholder="Ex. 4F7K2M"
+                  placeholder={t("find.placeholder")}
+                  aria-label={t("find.number")}
                   value={number}
                   onChange={(e) => setNumber(e.target.value)}
                   maxLength={30}
                   className="font-mono"
                 />
                 <Button type="submit" variant="outline" disabled={!number.trim()}>
-                  Ouvrir
+                  {t("find.open")}
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Le numéro figure dans votre email ou SMS de confirmation.
+                {t("find.hint")}
               </p>
             </form>
           </div>

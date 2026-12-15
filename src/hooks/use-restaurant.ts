@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
+import { t } from "@/i18n";
 import { ApiError, getOpenHours, type RestaurantInfo } from "@/lib/api";
 import { applyBranding } from "@/lib/branding";
 import { embedContext } from "@/lib/embed";
@@ -26,7 +27,7 @@ export function useRestaurant(slug: string) {
   useEffect(() => {
     if (!query.data) return;
     applyBranding(query.data.merchant.design, embedContext().color);
-    document.title = `Réserver une table — ${query.data.merchant.business_name}`;
+    document.title = t("common.pageTitle", { restaurant: query.data.merchant.business_name });
   }, [query.data]);
 
   return query;

@@ -1,8 +1,9 @@
 import { motion } from "framer-motion";
 import { Check } from "lucide-react";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
-const STEPS = ["Date", "Horaire", "Coordonnées"] as const;
+const STEPS = ["stepper.date", "stepper.time", "stepper.details"] as const;
 
 interface StepperProps {
   current: 1 | 2 | 3;
@@ -10,9 +11,10 @@ interface StepperProps {
 
 export function Stepper({ current }: StepperProps) {
   return (
-    <nav aria-label={`Étape ${current} sur ${STEPS.length}`} className="px-1">
+    <nav aria-label={t("stepper.label", { current, total: STEPS.length })} className="px-1">
       <ol className="flex items-center gap-2">
-        {STEPS.map((label, i) => {
+        {STEPS.map((key, i) => {
+          const label = t(key);
           const idx = i + 1;
           const done = idx < current;
           const active = idx === current;

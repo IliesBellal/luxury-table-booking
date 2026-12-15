@@ -1,4 +1,5 @@
 import { Minus, Plus } from "lucide-react";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 interface GuestSelectorProps {
@@ -15,7 +16,7 @@ export function GuestSelector({ value, onChange, min = 1, max = 10 }: GuestSelec
         type="button"
         disabled={value <= min}
         onClick={() => onChange(Math.max(min, value - 1))}
-        aria-label="Moins de convives"
+        aria-label={t("guests.fewer")}
         className={cn(
           "flex h-12 w-12 items-center justify-center rounded-full border border-border bg-card text-foreground transition-all active:scale-95",
           value <= min && "opacity-30 cursor-not-allowed"
@@ -32,7 +33,7 @@ export function GuestSelector({ value, onChange, min = 1, max = 10 }: GuestSelec
         type="button"
         disabled={value >= max}
         onClick={() => onChange(Math.min(max, value + 1))}
-        aria-label="Plus de convives"
+        aria-label={t("guests.more")}
         className={cn(
           "flex h-12 w-12 items-center justify-center rounded-full border border-border bg-card text-foreground transition-all active:scale-95",
           value >= max && "opacity-30 cursor-not-allowed"

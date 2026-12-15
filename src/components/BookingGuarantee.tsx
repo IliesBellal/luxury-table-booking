@@ -4,6 +4,7 @@ import { CalendarClock, CreditCard, Loader2, ShieldCheck, Wallet } from "lucide-
 import { Button } from "@/components/ui/button";
 import { GuaranteeCheckout } from "@/components/GuaranteeCheckout";
 import { toast } from "@/hooks/use-toast";
+import { t } from "@/i18n";
 import {
   ApiError,
   formatBookingDate,
@@ -70,7 +71,7 @@ export function GuaranteePending({
         onChanged();
         return;
       }
-      toast({ title: "Erreur", description: e.message, variant: "destructive" });
+      toast({ title: t("common.error"), description: e.message, variant: "destructive" });
     },
   });
 
@@ -121,40 +122,34 @@ export function GuaranteePending({
     <div className="rounded-xl bg-card p-5 shadow-sm space-y-4" data-testid="guarantee-pending">
       <div className="flex items-center gap-2">
         <CreditCard className="h-4 w-4 text-muted-foreground" />
-        <p className="text-sm font-semibold text-foreground">Empreinte bancaire</p>
+        <p className="text-sm font-semibold text-foreground">{t("guarantee.title")}</p>
       </div>
 
       {phase === "validating" && (
         <div className="flex flex-col items-center gap-3 py-8 text-center">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          <p className="text-sm font-medium text-foreground">Validation de votre carte…</p>
-          <p className="text-xs text-muted-foreground">Cela ne prend que quelques secondes.</p>
+          <p className="text-sm font-medium text-foreground">{t("guarantee.validating")}</p>
+          <p className="text-xs text-muted-foreground">{t("guarantee.validatingHint")}</p>
         </div>
       )}
 
       {phase === "slow" && (
         <div className="space-y-3 text-center py-2">
-          <p className="text-sm text-muted-foreground">
-            La validation de votre carte prend plus de temps que prévu. Si vous avez bien terminé
-            l'enregistrement, votre réservation sera confirmée dans quelques instants.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("guarantee.slow")}</p>
           <div className="flex gap-2 justify-center">
             <Button variant="outline" size="sm" onClick={() => setPhase("validating")}>
-              Vérifier à nouveau
+              {t("guarantee.checkAgain")}
             </Button>
             <Button size="sm" onClick={() => retry.mutate()} disabled={retry.isPending}>
               {retry.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-              Réessayer
+              {t("common.retry")}
             </Button>
           </div>
         </div>
       )}
 
       {phase === "expired" && (
-        <p className="text-sm text-muted-foreground text-center py-2">
-          Le délai pour enregistrer votre carte est dépassé : la réservation n'a pas été confirmée.
-          Vous pouvez faire une nouvelle réservation.
-        </p>
+        <p className="text-sm text-muted-foreground text-center py-2">{t("guarantee.expired")}</p>
       )}
 
       {phase === "checkout" && checkout && (
@@ -174,16 +169,13 @@ export function GuaranteePending({
 
       {phase === "start" && (
         <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            Votre réservation n'est pas encore confirmée : enregistrez votre carte bancaire pour
-            garantir votre table. Elle vous est gardée 15 minutes.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("guarantee.start")}</p>
           {guarantee?.policy_text && (
             <p className="text-xs text-muted-foreground">{guarantee.policy_text}</p>
           )}
           <Button className="w-full" onClick={() => retry.mutate()} disabled={retry.isPending}>
             {retry.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-            Enregistrer ma carte
+            {t("guarantee.saveCard")}
           </Button>
         </div>
       )}
@@ -209,16 +201,13 @@ export function GuaranteeCard({ guarantee, timezone }: { guarantee: GuaranteeVie
       <div className="flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 text-[hsl(152,94%,30%)]" />
         <p className="text-sm font-semibold text-foreground">
-          {cardLabel(guarantee.card_brand, guarantee.card_last4)} enregistrée
+          {t("guarantee.cardSaved", { card: cardLabel(guarantee.card_brand, guarantee.card_last4) })}
         </p>
       </div>
       {autoChargeOn && (
         <div className="flex items-start gap-2" data-testid="guarantee-auto-charge">
           <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(45,93%,37%)]" />
-          <p className="text-sm text-foreground">
-            Les frais seront prélevés sur cette carte le {autoChargeOn}. Pour toute question, contactez le
-            restaurant.
-          </p>
+          <p className="text-sm text-foreground">{t("guarantee.autoChargeOn", { date: autoChargeOn })}</p>
         </div>
       )}
       {guarantee.policy_text && (
@@ -252,7 +241,7 @@ export function PaymentDueCard({
       onChanged();
       const paid = e.code === "guarantee_already_paid";
       toast({
-        title: paid ? "Déjà réglé" : "Paiement indisponible",
+        title: paid ? t("guarantee.alreadyPaid") : t("guarantee.paymentUnavailable"),
         description: e.message,
         variant: paid ? undefined : "destructive",
       });
@@ -279,10 +268,10 @@ export function PaymentDueCard({
       <p className="text-2xl font-extrabold tracking-tight text-foreground">
         {formatEuros(due.amount_cents)}
       </p>
-      <p className="text-xs text-muted-foreground">Lien valable jusqu'au {expires}.</p>
+      <p className="text-xs text-muted-foreground">{t("guarantee.linkValidUntil", { date: expires })}</p>
       <Button className="w-full" onClick={() => pay.mutate()} disabled={pay.isPending}>
         {pay.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-        Régler les frais
+        {t("guarantee.payFees")}
       </Button>
     </div>
   );
