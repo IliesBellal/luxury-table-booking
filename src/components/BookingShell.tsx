@@ -1,4 +1,6 @@
+import { PoweredBy } from "@/components/Brand";
 import { RestaurantHeader } from "@/components/RestaurantHeader";
+import { useSlug } from "@/hooks/use-restaurant";
 import type { Merchant, MerchantPublic } from "@/lib/api";
 import { embedContext } from "@/lib/embed";
 import { cn } from "@/lib/utils";
@@ -9,6 +11,8 @@ interface BookingShellProps {
   onBack?: () => void;
   /** Colonne de gauche (récapitulatif) quand la place le permet */
   aside?: React.ReactNode;
+  /** Accroche pour les restaurateurs sous la mention WelloResto */
+  pitch?: boolean;
   children: React.ReactNode;
 }
 
@@ -17,13 +21,14 @@ interface BookingShellProps {
  * fenêtre du widget, carte centrée sur grand écran, encadré dans la page du
  * restaurant.
  */
-export function BookingShell({ merchant, handicapAccess, onBack, aside, children }: BookingShellProps) {
+export function BookingShell({ merchant, handicapAccess, onBack, aside, pitch, children }: BookingShellProps) {
   const { embedded, inline } = embedContext();
   const dialog = embedded && !inline;
+  const slug = useSlug();
   return (
     <div
       className={cn(
-        "min-h-screen bg-background",
+        "min-h-screen animate-fade bg-background",
         inline && "bg-transparent",
         !embedded && (aside ? "xwide:bg-secondary xwide:px-6 xwide:py-10" : "wide:bg-secondary wide:px-6 wide:py-8")
       )}
@@ -48,8 +53,17 @@ export function BookingShell({ merchant, handicapAccess, onBack, aside, children
             className={cn(aside && "xwide:hidden")}
           />
           <div className={cn(!aside && "mx-auto max-w-[480px]")}>{children}</div>
+          {/* Dans la page du restaurant : à l'intérieur du cadre, dont le fond est connu */}
+          {inline && <PoweredBy slug={slug} />}
         </div>
       </div>
+      {!inline && (
+        <PoweredBy
+          slug={slug}
+          pitch={pitch}
+          className={cn(!embedded && (aside ? "xwide:pt-5" : "wide:pt-5"))}
+        />
+      )}
     </div>
   );
 }

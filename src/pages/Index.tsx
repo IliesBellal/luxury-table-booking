@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { ChevronDown, ChevronRight, Hourglass, SearchX } from "lucide-react";
+import { BrandSplash } from "@/components/Brand";
 import { BookingForm, type BookingFormData } from "@/components/BookingForm";
 import { BookingPicker } from "@/components/BookingPicker";
 import { BookingShell } from "@/components/BookingShell";
@@ -12,7 +13,6 @@ import { BackButton, RestaurantInfo } from "@/components/RestaurantHeader";
 import { TextButton } from "@/components/TextButton";
 import { WaitlistSheet } from "@/components/WaitlistSheet";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useAvailability } from "@/hooks/use-availability";
 import { useRestaurant, useSlug } from "@/hooks/use-restaurant";
 import { toast } from "@/hooks/use-toast";
@@ -213,23 +213,25 @@ export default function Index() {
     );
   }
 
+  if (restaurantLoading || !restaurant) return <BrandSplash />;
+
   const longDate = date ? formatDate(date, { weekday: "long", day: "numeric", month: "long" }) : "";
   const shortDate = date ? formatDate(date, { weekday: "short", day: "numeric", month: "short" }) : "";
   const back = step === "details" ? () => goTo("pick") : undefined;
-  const address = restaurant?.merchant.address;
+  const address = restaurant.merchant.address;
 
   return (
     <BookingShell
-      merchant={restaurant?.merchant}
-      handicapAccess={restaurant?.merchant.handicap_access}
+      merchant={restaurant.merchant}
+      handicapAccess={restaurant.merchant.handicap_access}
       onBack={back}
       aside={
         <>
-          <RestaurantInfo merchant={restaurant?.merchant} handicapAccess={restaurant?.merchant.handicap_access}>
+          <RestaurantInfo merchant={restaurant.merchant} handicapAccess={restaurant.merchant.handicap_access}>
             <button type="button" className="group block w-full rounded-md text-left">
               <span className="flex items-start justify-between gap-2">
                 <span className="text-xl font-medium leading-snug tracking-tight [overflow-wrap:anywhere]">
-                  {restaurant?.merchant.business_name}
+                  {restaurant.merchant.business_name}
                 </span>
                 <ChevronDown
                   className="mt-1.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-soft group-data-[state=open]:rotate-180"
@@ -243,13 +245,11 @@ export default function Index() {
               <span className="sr-only">{t("restaurant.info")}</span>
             </button>
           </RestaurantInfo>
-          {restaurant && (
-            <dl className="mt-6">
-              <RecapRow label={t("common.guests")} value={people(guests)} />
-              <RecapRow label={t("stepper.date")} value={longDate} />
-              <RecapRow label={t("stepper.time")} value={selectedSlot ?? t("booking.timeToChoose")} />
-            </dl>
-          )}
+          <dl className="mt-6">
+            <RecapRow label={t("common.guests")} value={people(guests)} />
+            <RecapRow label={t("stepper.date")} value={longDate} />
+            <RecapRow label={t("stepper.time")} value={selectedSlot ?? t("booking.timeToChoose")} />
+          </dl>
         </>
       }
     >
@@ -264,81 +264,71 @@ export default function Index() {
         </h2>
       </div>
 
-      {restaurantLoading || !restaurant ? (
-        <div className="grid gap-x-8 gap-y-5 px-5 py-[18px] wide:grid-cols-2 xwide:px-6" aria-busy="true">
-          <div className="space-y-5">
-            <Skeleton className="h-[74px] rounded-lg" />
-            <Skeleton className="h-[86px] rounded-lg wide:h-60" />
-          </div>
-          <Skeleton className="h-36 rounded-lg" />
-        </div>
-      ) : (
-        <div className="overflow-x-clip">
-          <AnimatePresence mode="wait" custom={way} onExitComplete={() => window.scrollTo({ top: 0, behavior: "instant" })}>
-            <motion.div key={step} custom={way} variants={stepMotion} initial="enter" animate="shown" exit="leave">
-              {step === "pick" ? (
-                <>
-                  {existingWaitlistToken && (
-                    <button
-                      type="button"
-                      onClick={() => navigate(embedPath(`/restaurant/${slug}/attente/${existingWaitlistToken}`))}
-                      className="flex min-h-11 w-full items-center gap-3 border-b border-border px-5 py-2.5 text-left text-sm transition-colors hover:bg-secondary xwide:px-6"
-                    >
-                      <Hourglass className="h-[18px] w-[18px] shrink-0 text-muted-foreground" strokeWidth={1.5} />
-                      <span className="min-w-0 flex-1">{t("booking.onWaitlist")}</span>
-                      <span className="sr-only">{t("booking.seePosition")}</span>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
-                    </button>
-                  )}
-                  <div className="px-5 pb-6 pt-[18px] xwide:px-6 xwide:pt-2">
-                    <BookingPicker
-                      restaurant={restaurant}
-                      today={today}
-                      guests={guests}
-                      onGuests={handleGuests}
-                      date={date}
-                      onDate={handleDate}
-                      availability={availability}
-                      slot={selectedSlot}
-                      onSlot={handleSlot}
-                      searching={searching}
-                    >
-                      {/* Aucun créneau : proposer la liste d'attente */}
-                      {date && !hasSlot && (
-                        <div className="animate-rise space-y-3">
-                          <p className="text-sm leading-relaxed text-muted-foreground">{t("booking.fullDay")}</p>
-                          <Button variant="outline" className="w-full" onClick={() => setWaitlistOpen(true)}>
-                            {t("waitlist.join")}
-                          </Button>
-                        </div>
-                      )}
-                    </BookingPicker>
-                  </div>
-                  <FindBooking slug={slug} />
-                </>
-              ) : (
-                <div className="space-y-[18px] px-5 pb-6 pt-[18px] xwide:px-6 xwide:pt-2">
-                  <div className="flex min-h-5 items-center justify-between gap-3 xwide:hidden">
-                    <p className="text-[15px] font-medium">
-                      {t("booking.summary", { people: people(guests), date: shortDate, time: selectedSlot ?? "" })}
-                    </p>
-                    <TextButton onClick={() => goTo("pick")}>{t("reservation.modify")}</TextButton>
-                  </div>
-                  <BookingForm
-                    onSubmit={(data) => createMutation.mutate(data)}
-                    isSubmitting={createMutation.isPending}
-                    defaultValues={draft.current}
-                    onDraft={(values) => {
-                      draft.current = values;
-                    }}
-                    guaranteePolicy={guaranteePolicy}
-                  />
+      <div className="overflow-x-clip">
+        <AnimatePresence mode="wait" custom={way} onExitComplete={() => window.scrollTo({ top: 0, behavior: "instant" })}>
+          <motion.div key={step} custom={way} variants={stepMotion} initial="enter" animate="shown" exit="leave">
+            {step === "pick" ? (
+              <>
+                {existingWaitlistToken && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(embedPath(`/restaurant/${slug}/attente/${existingWaitlistToken}`))}
+                    className="flex min-h-11 w-full items-center gap-3 border-b border-border px-5 py-2.5 text-left text-sm transition-colors hover:bg-secondary xwide:px-6"
+                  >
+                    <Hourglass className="h-[18px] w-[18px] shrink-0 text-muted-foreground" strokeWidth={1.5} />
+                    <span className="min-w-0 flex-1">{t("booking.onWaitlist")}</span>
+                    <span className="sr-only">{t("booking.seePosition")}</span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
+                  </button>
+                )}
+                <div className="px-5 pb-6 pt-[18px] xwide:px-6 xwide:pt-2">
+                  <BookingPicker
+                    restaurant={restaurant}
+                    today={today}
+                    guests={guests}
+                    onGuests={handleGuests}
+                    date={date}
+                    onDate={handleDate}
+                    availability={availability}
+                    slot={selectedSlot}
+                    onSlot={handleSlot}
+                    searching={searching}
+                  >
+                    {/* Aucun créneau : proposer la liste d'attente */}
+                    {date && !hasSlot && (
+                      <div className="animate-rise space-y-3">
+                        <p className="text-sm leading-relaxed text-muted-foreground">{t("booking.fullDay")}</p>
+                        <Button variant="outline" className="w-full" onClick={() => setWaitlistOpen(true)}>
+                          {t("waitlist.join")}
+                        </Button>
+                      </div>
+                    )}
+                  </BookingPicker>
                 </div>
-              )}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      )}
+                <FindBooking slug={slug} />
+              </>
+            ) : (
+              <div className="space-y-[18px] px-5 pb-6 pt-[18px] xwide:px-6 xwide:pt-2">
+                <div className="flex min-h-5 items-center justify-between gap-3 xwide:hidden">
+                  <p className="text-[15px] font-medium">
+                    {t("booking.summary", { people: people(guests), date: shortDate, time: selectedSlot ?? "" })}
+                  </p>
+                  <TextButton onClick={() => goTo("pick")}>{t("reservation.modify")}</TextButton>
+                </div>
+                <BookingForm
+                  onSubmit={(data) => createMutation.mutate(data)}
+                  isSubmitting={createMutation.isPending}
+                  defaultValues={draft.current}
+                  onDraft={(values) => {
+                    draft.current = values;
+                  }}
+                  guaranteePolicy={guaranteePolicy}
+                />
+              </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
 
       <WaitlistSheet slug={slug} partySize={guests} open={waitlistOpen} onOpenChange={setWaitlistOpen} />
     </BookingShell>

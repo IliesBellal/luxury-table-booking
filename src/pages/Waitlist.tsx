@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Check, Hourglass, X } from "lucide-react";
+import { BrandSplash } from "@/components/Brand";
 import { BookingShell } from "@/components/BookingShell";
 import { ConfirmPanel } from "@/components/ConfirmPanel";
 import { DetailList, DetailRow, StatusHeading } from "@/components/StatusParts";
 import { TextButton } from "@/components/TextButton";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/hooks/use-toast";
 import { formatDate, people, pluralKey, t, tp } from "@/i18n";
 import { tx } from "@/i18n/rich";
@@ -83,16 +83,12 @@ export default function Waitlist() {
 
   const joinedAt = entry ? parseUtcTimestamp(entry.created_at) : null;
 
+  if (isLoading) return <BrandSplash />;
+
   return (
-    <BookingShell merchant={restaurant?.merchant} handicapAccess={restaurant?.merchant.handicap_access}>
+    <BookingShell merchant={restaurant?.merchant} handicapAccess={restaurant?.merchant.handicap_access} pitch>
       <div className={cn("space-y-5 px-5 pb-4 pt-6", entry && "wr-cascade")}>
-        {isLoading ? (
-          <div className="space-y-4" aria-busy="true">
-            <Skeleton className="h-11 w-11 rounded-full" />
-            <Skeleton className="h-7 w-3/4" />
-            <Skeleton className="h-4 w-1/2" />
-          </div>
-        ) : error ? (
+        {error ? (
           <>
             <StatusHeading icon={X} iconClass="text-destructive" title={error.message} />
             <Button variant="outline" onClick={() => navigate(embedPath(`/restaurant/${slug}`))}>

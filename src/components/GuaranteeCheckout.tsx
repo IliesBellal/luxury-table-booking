@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { StripeEmbeddedCheckout } from "@stripe/stripe-js";
+import { BrandSplash } from "@/components/Brand";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { getStripe } from "@/lib/stripe";
@@ -74,12 +75,7 @@ export function GuaranteeCheckout({
 
   return (
     <div className="space-y-3">
-      {state === "loading" && (
-        <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          {t("checkout.loading")}
-        </div>
-      )}
+      {state === "loading" && <BrandSplash block label={t("checkout.loading")} />}
       {state === "failed" && (
         <div className="space-y-3 py-6 text-center">
           <p className="text-sm text-muted-foreground">{t("checkout.failed")}</p>

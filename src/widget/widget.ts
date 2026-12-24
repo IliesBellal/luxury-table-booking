@@ -9,6 +9,7 @@
 import { resolveLocale, type Locale } from "@/i18n/locales";
 import { widgetTexts, type WidgetTexts } from "@/i18n/widget";
 import { readableTextOn } from "@/lib/branding";
+import MARK_SVG from "../../public/logo-welloresto-mark-blanc.svg?raw";
 
 export type Position = "bottom-right" | "bottom-left";
 /** Déclencheur d'ouverture (detail de widget_open) */
@@ -247,6 +248,10 @@ const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Ar
 // le trajet : ni saccade ni barre de défilement qui clignote.
 const SOFT = "cubic-bezier(.22,1,.36,1)";
 
+// Logo utilisé en masque ; une politique de sécurité (img-src) qui refuse
+// « data: » le masque simplement, le nom reste.
+const MARK = `url("data:image/svg+xml,${encodeURIComponent(MARK_SVG.trim())}") center / contain no-repeat`;
+
 export const WIDGET_CSS = `
 :host { all: initial; }
 *, *::before, *::after { box-sizing: border-box; }
@@ -299,6 +304,21 @@ button:focus-visible, a:focus-visible { outline: 3px solid #2563eb; outline-offs
 .body iframe { display: block; width: 100%; height: calc(var(--wr-h) - env(safe-area-inset-bottom, 0px)); border: 0; background: #fff; }
 iframe { opacity: 0; transition: opacity .3s ease; }
 iframe.shown { opacity: 1; }
+.splash {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; pointer-events: none; transition: opacity .3s ease;
+}
+iframe.shown ~ .splash { opacity: 0; }
+.splash i, .splash b {
+  background: linear-gradient(100deg, #e4e4e4 40%, #c8c8c8 50%, #e4e4e4 60%); background-size: 300% 100%;
+  animation: wr-shimmer 1.6s linear infinite;
+}
+.splash i { width: 88px; height: 74px; -webkit-mask: ${MARK}; mask: ${MARK}; }
+.splash b {
+  margin-top: -6px; font: 600 17px/1.2 Inter, ${FONT}; letter-spacing: -.02em;
+  color: transparent; -webkit-background-clip: text; background-clip: text;
+}
+iframe.shown ~ .splash i, iframe.shown ~ .splash b { animation: none; }
 .overlay.docked { inset: auto; bottom: 20px; background: none; animation: none; }
 .overlay.docked.right { right: 20px; }
 .overlay.docked.left { left: 20px; }
@@ -327,8 +347,9 @@ iframe.shown { opacity: 1; }
   .body iframe { height: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .overlay, .dialog, .launcher, .close, iframe { animation: none !important; transition: none !important; }
+  .overlay, .dialog, .launcher, .close, iframe, .splash, .splash * { animation: none !important; transition: none !important; }
 }
+@keyframes wr-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes wr-fade { from { opacity: 0; } }
 @keyframes wr-rise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes wr-sheet { from { transform: translateY(100%); } }
@@ -545,6 +566,14 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
     iframe.addEventListener("load", () => iframe.classList.add("shown"));
     iframe.src = url;
 
+    // Chargement WelloResto pendant que le parcours arrive (même rendu que lui)
+    const splash = doc.createElement("div");
+    splash.className = "splash";
+    splash.setAttribute("aria-hidden", "true");
+    const name = doc.createElement("b");
+    name.textContent = "WelloResto";
+    splash.append(doc.createElement("i"), name);
+
     const fallback = doc.createElement("div");
     fallback.className = "fallback";
     fallback.hidden = true;
@@ -557,7 +586,7 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
     link.textContent = texts.openInNewTab;
     fallback.append(text, link);
 
-    container.append(iframe, fallback);
+    container.append(iframe, splash, fallback);
     const frame: Frame = { iframe, fallback, inline, url, ready: false, timer: 0 };
     frame.timer = win.setTimeout(() => {
       if (!frame.ready) fallback.hidden = false;

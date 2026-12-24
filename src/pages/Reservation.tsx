@@ -9,6 +9,7 @@ import {
   type CheckoutSession,
 } from "@/components/BookingGuarantee";
 import { BookingPicker } from "@/components/BookingPicker";
+import { BrandSplash } from "@/components/Brand";
 import { BookingShell } from "@/components/BookingShell";
 import { ConfirmPanel } from "@/components/ConfirmPanel";
 import { DetailList, DetailRow, StatusHeading } from "@/components/StatusParts";
@@ -17,7 +18,6 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { TextButton } from "@/components/TextButton";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useAvailability } from "@/hooks/use-availability";
 import { useRestaurant, useSlug } from "@/hooks/use-restaurant";
 import { toast } from "@/hooks/use-toast";
@@ -286,17 +286,12 @@ export default function Reservation() {
     });
   }, [justCreated, booking, timezone]);
 
+  if (isLoading) return <BrandSplash />;
+
   return (
-    <BookingShell merchant={headerMerchant} handicapAccess={restaurant?.merchant.handicap_access}>
+    <BookingShell merchant={headerMerchant} handicapAccess={restaurant?.merchant.handicap_access} pitch>
       <div className="px-5 pb-4 pt-6">
-        {isLoading ? (
-          <div className="space-y-4" aria-busy="true">
-            <Skeleton className="h-11 w-11 rounded-full" />
-            <Skeleton className="h-7 w-3/4" />
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-44 w-full" />
-          </div>
-        ) : error ? (
+        {error ? (
           <div className="space-y-5">
             <StatusHeading icon={X} iconClass="text-destructive" title={error.message} />
             <Button variant="outline" onClick={() => navigate(embedPath(`/restaurant/${slug}`))}>

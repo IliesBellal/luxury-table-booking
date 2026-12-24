@@ -17,10 +17,30 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="/opengraph.png" />
+
+    <!-- Chargement WelloResto, partagé avec <BrandSplash /> (src/components/Brand.tsx) :
+         affiché dès l'arrivée de la page, sans attendre React. -->
+    <link rel="preload" href="/logo-welloresto-mark-blanc.svg" as="image" type="image/svg+xml" crossorigin />
+    <style>
+      .wr-splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+      .wr-splash--block{position:static;padding:32px 0}
+      .wr-splash__logo,.wr-splash__name{background:linear-gradient(100deg,#e4e4e4 40%,#c8c8c8 50%,#e4e4e4 60%);background-size:300% 100%;animation:wr-shimmer 1.6s linear infinite}
+      .wr-splash__logo{width:88px;height:74px;-webkit-mask:url(/logo-welloresto-mark-blanc.svg) center/contain no-repeat;mask:url(/logo-welloresto-mark-blanc.svg) center/contain no-repeat}
+      .wr-splash__name{margin:-6px 0 0;font:600 17px/1.2 Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.02em;color:transparent;-webkit-background-clip:text;background-clip:text}
+      .wr-splash__label{margin:12px 0 0;font:400 14px/1.4 Inter,system-ui,-apple-system,sans-serif;color:#61676b}
+      @keyframes wr-shimmer{from{background-position:100% 0}to{background-position:0 0}}
+      @media (prefers-reduced-motion:reduce){.wr-splash__logo,.wr-splash__name{animation:none}}
+      #wr-boot{display:none}
+      #root:empty+#wr-boot{display:flex}
+    </style>
   </head>
 
   <body>
     <div id="root"></div>
+    <div id="wr-boot" class="wr-splash" role="status" aria-label="Chargement">
+      <div class="wr-splash__logo" aria-hidden="true"></div>
+      <p class="wr-splash__name" aria-hidden="true">WelloResto</p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

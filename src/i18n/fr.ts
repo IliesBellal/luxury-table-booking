@@ -208,6 +208,9 @@ export const fr = {
   "guarantee.linkValidUntil": "Lien valable jusqu'au {date}.",
   "guarantee.payFees": "Régler les frais",
   "guarantee.card": "Carte",
+  "brand.poweredBy": "Propulsé par",
+  "brand.pitch": "Vous êtes restaurateur ? Découvrez WelloResto",
+  "common.loading": "Chargement",
   "checkout.loading": "Chargement du paiement sécurisé…",
   "checkout.failed": "Le paiement sécurisé n'a pas pu s'afficher. Vérifiez votre connexion puis réessayez.",
   // Texte de la politique, construit comme celui de l'API (PolicyText) :
