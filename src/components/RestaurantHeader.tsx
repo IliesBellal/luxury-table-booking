@@ -40,7 +40,7 @@ export function BackButton({ onClick, className }: { onClick: () => void; classN
       onClick={onClick}
       aria-label={t("common.back")}
       className={cn(
-        "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground",
+        "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition duration-200 ease-soft hover:text-foreground active:scale-90",
         className
       )}
     >
@@ -63,12 +63,16 @@ export function RestaurantHeader({ merchant, handicapAccess, onBack, className }
       {onBack ? <BackButton onClick={onBack} className="-ml-3.5 -mr-2" /> : <Logo merchant={merchant} />}
       <RestaurantInfo merchant={merchant} handicapAccess={handicapAccess}>
         {merchant && (
-          <button type="button" className="-my-2 flex min-w-0 items-center gap-2 rounded-md py-2 text-left">
+          <button type="button" className="group -my-2 flex min-w-0 items-center gap-2 rounded-md py-2 text-left">
             <h1 className="truncate text-[15px] font-medium">{merchant.business_name}</h1>
             <span className="hidden shrink-0 text-[13px] text-muted-foreground min-[360px]:inline">
               {merchant.address.city}
             </span>
-            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+            <ChevronDown
+              className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-soft group-data-[state=open]:rotate-180"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span className="sr-only">{t("restaurant.info")}</span>
           </button>
         )}
@@ -81,7 +85,7 @@ function Logo({ merchant }: { merchant?: AnyMerchant }) {
   if (!merchant) return <Skeleton className="h-7 w-7 shrink-0 rounded-full" />;
   if (merchant.logo_url) {
     return (
-      <img src={merchant.logo_url} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-border" />
+      <img src={merchant.logo_url} alt="" className="h-7 w-7 shrink-0 rounded-full animate-fade object-cover ring-1 ring-border" />
     );
   }
   return (

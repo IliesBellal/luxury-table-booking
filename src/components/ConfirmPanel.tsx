@@ -19,7 +19,7 @@ export function ConfirmPanel({
 }) {
   const id = useId();
   return (
-    <div role="group" aria-labelledby={id} className="space-y-3 rounded-xl border border-destructive/40 p-4">
+    <div role="group" aria-labelledby={id} className="animate-rise space-y-3 rounded-xl border border-destructive/40 p-4">
       <p id={id} className="text-sm leading-relaxed">
         {question}
       </p>

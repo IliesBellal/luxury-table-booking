@@ -138,7 +138,7 @@ export function BookingForm({ onSubmit, isSubmitting, defaultValues, onDraft, gu
         {noteOpen && (
           <Field
             {...bind("notes")}
-            className="col-span-2"
+            className="col-span-2 animate-fade"
             label={t("common.noteOptional")}
             placeholder={t("common.notePlaceholder")}
             maxLength={500}
@@ -178,7 +178,7 @@ export function BookingForm({ onSubmit, isSubmitting, defaultValues, onDraft, gu
             </label>
           </div>
           {errors.guaranteeAccepted && (
-            <p role="alert" className="text-xs text-destructive">
+            <p role="alert" className="animate-rise text-xs text-destructive">
               {errors.guaranteeAccepted}
             </p>
           )}

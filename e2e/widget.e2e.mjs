@@ -131,11 +131,15 @@ async function handle(route) {
     return json(route, { status: "1", open_days: [1, 2, 3, 4, 5, 6, 7], maximum_party_size: 8, merchant });
   }
   if (path === `${SLUG}/booking-availability`) {
+    // Rien aujourd'hui, quelle que soit l'heure du test : le parcours passe au
+    // premier jour qui a des horaires.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: merchant.timezone }).format(new Date());
+    const open = !url.search.includes(today);
     return json(route, {
       status: "1",
       slots: [
-        { time: "19:00", available: true },
-        { time: "19:30", available: true },
+        { time: "19:00", available: open },
+        { time: "19:30", available: open },
         { time: "20:00", available: false },
       ],
     });
@@ -209,7 +213,8 @@ async function main() {
       await p.locator('[role="dialog"]').waitFor();
       // À côté de la page, qui reste utilisable
       assert.equal(await p.evaluate(() => document.documentElement.style.overflow), "");
-      assert.equal((await p.locator(".dialog").boundingBox()).width, 400);
+      // (largeur posée : l'ouverture animée agrandit le panneau)
+      assert.equal(await p.locator(".dialog").evaluate((e) => e.offsetWidth), 400);
       const frame = p.frameLocator('iframe[title="Réservation"]');
       await bookInFrame(frame);
       await frame.getByRole("button", { name: "Terminer" }).waitFor();

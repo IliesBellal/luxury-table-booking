@@ -21,6 +21,7 @@ import {
 } from "@/lib/api";
 import { embedPath } from "@/lib/embed";
 import { clearWaitlistToken } from "@/lib/storage";
+import { cn } from "@/lib/utils";
 
 const POLL_INTERVAL_MS = 15_000;
 
@@ -84,7 +85,7 @@ export default function Waitlist() {
 
   return (
     <BookingShell merchant={restaurant?.merchant} handicapAccess={restaurant?.merchant.handicap_access}>
-      <div className="space-y-5 px-5 pb-4 pt-6">
+      <div className={cn("space-y-5 px-5 pb-4 pt-6", entry && "wr-cascade")}>
         {isLoading ? (
           <div className="space-y-4" aria-busy="true">
             <Skeleton className="h-11 w-11 rounded-full" />
@@ -112,7 +113,7 @@ export default function Waitlist() {
               {entry.status === "notified" && (
                 <StatusHeading
                   icon={BellRing}
-                  iconClass="text-[hsl(152,94%,30%)]"
+                  iconClass="text-[hsl(152,94%,30%)] [&>svg]:animate-ring"
                   title={t("waitlist.readyTitle")}
                   text={
                     minutesLeft !== null && minutesLeft > 0
@@ -154,26 +155,28 @@ export default function Waitlist() {
 
             {active && <p className="text-xs text-muted-foreground">{t("waitlist.autoRefresh")}</p>}
 
-            {confirmLeave ? (
-              <ConfirmPanel
-                question={t("waitlist.leaveQuestion")}
-                confirmLabel={t("waitlist.leaveYes")}
-                pending={leaveMutation.isPending}
-                onConfirm={() => leaveMutation.mutate()}
-                onCancel={() => setConfirmLeave(false)}
-              />
-            ) : (
-              <div className="flex flex-wrap items-center justify-center gap-x-6">
-                {active && (
-                  <TextButton className="my-0" onClick={() => setConfirmLeave(true)}>
-                    {t("waitlist.leave")}
+            <div>
+              {confirmLeave ? (
+                <ConfirmPanel
+                  question={t("waitlist.leaveQuestion")}
+                  confirmLabel={t("waitlist.leaveYes")}
+                  pending={leaveMutation.isPending}
+                  onConfirm={() => leaveMutation.mutate()}
+                  onCancel={() => setConfirmLeave(false)}
+                />
+              ) : (
+                <div className="flex animate-rise flex-wrap items-center justify-center gap-x-6">
+                  {active && (
+                    <TextButton className="my-0" onClick={() => setConfirmLeave(true)}>
+                      {t("waitlist.leave")}
+                    </TextButton>
+                  )}
+                  <TextButton className="my-0" onClick={() => navigate(embedPath(`/restaurant/${slug}`))}>
+                    {t("common.bookTable")}
                   </TextButton>
-                )}
-                <TextButton className="my-0" onClick={() => navigate(embedPath(`/restaurant/${slug}`))}>
-                  {t("common.bookTable")}
-                </TextButton>
-              </div>
-            )}
+                </div>
+              )}
+            </div>
           </>
         ) : null}
       </div>

@@ -35,11 +35,11 @@ export const Field = forwardRef<HTMLInputElement | HTMLTextAreaElement, FieldPro
   return (
     <div
       className={cn(
-        "bg-card transition-shadow focus-within:shadow-[inset_0_-2px_0_hsl(var(--ring))]",
+        "bg-card transition-shadow duration-200 focus-within:shadow-[inset_0_-2px_0_hsl(var(--ring))]",
         className
       )}
     >
-      <label htmlFor={id} className={cn("block cursor-text px-3.5 pt-2 text-xs", error ? "text-destructive" : "text-muted-foreground")}>
+      <label htmlFor={id} className={cn("block cursor-text px-3.5 pt-2 text-xs transition-colors", error ? "text-destructive" : "text-muted-foreground")}>
         {label}
       </label>
       <div className="px-3.5 pb-2">
@@ -54,7 +54,7 @@ export const Field = forwardRef<HTMLInputElement | HTMLTextAreaElement, FieldPro
           <input {...shared} ref={ref as React.Ref<HTMLInputElement>} onChange={(e) => onValue(e.target.value)} />
         )}
         {error && (
-          <p id={`${id}-error`} className="text-xs text-destructive">
+          <p id={`${id}-error`} className="animate-rise text-xs text-destructive">
             {error}
           </p>
         )}

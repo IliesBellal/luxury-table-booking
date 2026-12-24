@@ -21,13 +21,13 @@ export function StatusHeading({
       {celebrate ? (
         <AnimatedCheck className={cn("h-11 w-11", iconClass)} />
       ) : (
-        <span className={cn("flex h-11 w-11 items-center justify-center rounded-full border border-current", iconClass)}>
+        <span className={cn("flex h-11 w-11 animate-pop items-center justify-center rounded-full border border-current", iconClass)}>
           <Icon className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
         </span>
       )}
       <div className="space-y-1.5">
-        <h2 className="text-[22px] font-medium leading-tight tracking-tight">{title}</h2>
-        {text && <p className="text-[15px] leading-relaxed text-muted-foreground">{text}</p>}
+        <h2 key={title} className="animate-rise text-[22px] font-medium leading-tight tracking-tight">{title}</h2>
+        {text && <p className="animate-rise text-[15px] [animation-delay:60ms] leading-relaxed text-muted-foreground">{text}</p>}
       </div>
     </div>
   );

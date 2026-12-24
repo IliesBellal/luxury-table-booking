@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { DatePicker } from "@/components/DatePicker";
 import { GuestSelector } from "@/components/GuestSelector";
+import { SmoothHeight } from "@/components/Motion";
 import { TextButton } from "@/components/TextButton";
 import { TimeSlotSelector } from "@/components/TimeSlotSelector";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -58,6 +59,11 @@ export function BookingPicker({
     [slots, date, today, timezone, keep]
   );
 
+  // Les horaires se posent à nouveau quand ils répondent à un autre choix, pas
+  // quand les mêmes sont relus.
+  const shownFor = useRef("");
+  if (!isPlaceholderData) shownFor.current = `${date?.toDateString()}|${guests}`;
+
   return (
     <div className={cn("grid gap-x-8 gap-y-5", !compact && "wide:grid-cols-2")}>
       <div className="min-w-0 space-y-5">
@@ -70,7 +76,7 @@ export function BookingPicker({
         />
         <DatePicker value={date} onChange={onDate} restaurant={restaurant} today={today} compact={compact} />
       </div>
-      <div className="min-w-0 space-y-4">
+      <SmoothHeight className="min-w-0 space-y-4">
         {error ? (
           <div role="alert" className="space-y-2 py-2">
             <p className="text-sm text-muted-foreground">{error.message}</p>
@@ -79,7 +85,7 @@ export function BookingPicker({
             </TextButton>
           </div>
         ) : services && !searching ? (
-          <TimeSlotSelector services={services} selected={slot} onSelect={onSlot} stale={isPlaceholderData} />
+          <TimeSlotSelector key={shownFor.current} services={services} selected={slot} onSelect={onSlot} stale={isPlaceholderData} />
         ) : date ? (
           <div className="space-y-2" aria-busy="true">
             <Skeleton className="h-5 w-14" />
@@ -90,10 +96,10 @@ export function BookingPicker({
             </div>
           </div>
         ) : (
-          <p className="py-2 text-sm text-muted-foreground">{t("slots.none")}</p>
+          <p className="animate-fade py-2 text-sm text-muted-foreground">{t("slots.none")}</p>
         )}
         {!error && !isPlaceholderData && !searching && children}
-      </div>
+      </SmoothHeight>
     </div>
   );
 }

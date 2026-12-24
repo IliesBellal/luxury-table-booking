@@ -75,7 +75,25 @@ export default {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
+      transitionTimingFunction: {
+        soft: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
+      // Mouvements du parcours : courts, un seul sens de lecture. Sans état
+      // final déclaré, l'élément reste à sa place si l'animation ne joue pas.
       keyframes: {
+        rise: { from: { opacity: "0", transform: "translateY(8px)" } },
+        fade: { from: { opacity: "0" } },
+        pop: { from: { opacity: "0", scale: "0.8" } },
+        "slide-next": { from: { opacity: "0", transform: "translateX(20px)" } },
+        "slide-prev": { from: { opacity: "0", transform: "translateX(-20px)" } },
+        shimmer: { to: { backgroundPosition: "-100% 0" } },
+        ring: {
+          "0%, 100%": { rotate: "0deg" },
+          "20%": { rotate: "14deg" },
+          "40%": { rotate: "-11deg" },
+          "60%": { rotate: "7deg" },
+          "80%": { rotate: "-4deg" },
+        },
         "accordion-down": {
           from: {
             height: "0",
@@ -94,6 +112,13 @@ export default {
         },
       },
       animation: {
+        rise: "rise 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards",
+        fade: "fade 0.24s ease-out backwards",
+        pop: "pop 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards",
+        "slide-next": "slide-next 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards",
+        "slide-prev": "slide-prev 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards",
+        shimmer: "shimmer 1.6s linear infinite",
+        ring: "ring 0.8s ease-in-out 0.45s 2",
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
       },

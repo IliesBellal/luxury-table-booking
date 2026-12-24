@@ -63,6 +63,8 @@ declare global {
 export const WIDGET_VERSION = "1";
 export const READY_TIMEOUT_MS = 8000;
 export const CONFIG_TIMEOUT_MS = 5000;
+/** Durée de la fermeture (animations wr-*-out de la feuille de style). */
+export const CLOSE_MS = 200;
 export const MAX_BUTTON_TEXT = 40;
 export const MAX_AUTO_OPEN_SECONDS = 120;
 /** Couleur sans réglage ni configuration (comme l'API, merchantColor) */
@@ -240,6 +242,11 @@ function randomUUID(): string {
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
+// Mouvement : la fenêtre glisse à la hauteur demandée (--wr-h), le cadre la
+// prend tout de suite. Le parcours n'est jamais plus haut que son cadre pendant
+// le trajet : ni saccade ni barre de défilement qui clignote.
+const SOFT = "cubic-bezier(.22,1,.36,1)";
+
 export const WIDGET_CSS = `
 :host { all: initial; }
 *, *::before, *::after { box-sizing: border-box; }
@@ -251,47 +258,61 @@ export const WIDGET_CSS = `
   font: 500 15px/1.2 ${FONT};
   box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 8px 24px -6px rgba(0,0,0,.28);
   cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  transition: transform .15s ease, box-shadow .15s ease;
+  transition: transform .25s ${SOFT}, box-shadow .25s ${SOFT};
+  animation: wr-rise .45s ${SOFT} backwards;
 }
 .launcher.right { right: 20px; }
 .launcher.left { left: 20px; }
 .launcher:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 12px 28px -6px rgba(0,0,0,.32); }
+.launcher:active { transform: scale(.97); }
 .launcher svg { flex: none; }
 button:focus-visible, a:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 .launcher[hidden] { display: none; }
 .overlay {
   position: fixed; inset: 0; z-index: 2147483000;
   display: flex; align-items: flex-end; justify-content: center;
-  background: rgba(15, 20, 18, .4); animation: wr-fade .2s ease;
+  background: rgba(15, 20, 18, .4); animation: wr-fade .3s ease;
 }
 .overlay[hidden] { display: none; }
 .dialog {
   position: relative; display: flex; flex-direction: column;
   width: 100%; max-width: 640px;
-  height: max(500px, var(--wr-height, 580px));
-  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+  --wr-max: calc(100vh - 32px);
+  --wr-h: min(max(500px, var(--wr-height, 580px)), var(--wr-max));
+  height: var(--wr-h);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   background: #fff; border-radius: 16px 16px 0 0; overflow: hidden;
   box-shadow: 0 -8px 32px rgba(15,20,18,.16);
-  transition: height .18s ease; animation: wr-sheet .26s cubic-bezier(.2,.8,.2,1);
+  transition: height .32s ${SOFT}; animation: wr-sheet .42s ${SOFT};
 }
+@supports (height: 100dvh) { .dialog { --wr-max: calc(100dvh - 32px); } }
 .close {
   position: absolute; top: 6px; right: 6px; z-index: 1;
   display: flex; align-items: center; justify-content: center;
   width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px;
   background: transparent; color: #5b625f; cursor: pointer;
+  transition: color .2s ease, transform .25s ${SOFT};
 }
 .close:hover { color: #1d1f1e; }
+@media (hover: hover) { .close:hover { transform: rotate(90deg); } }
 .body { position: relative; flex: 1; min-height: 0; }
-.body iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.body iframe { display: block; width: 100%; height: calc(var(--wr-h) - env(safe-area-inset-bottom, 0px)); border: 0; background: #fff; }
+iframe { opacity: 0; transition: opacity .3s ease; }
+iframe.shown { opacity: 1; }
 .overlay.docked { inset: auto; bottom: 20px; background: none; animation: none; }
 .overlay.docked.right { right: 20px; }
 .overlay.docked.left { left: 20px; }
 .docked .dialog {
-  width: 400px; max-height: calc(100vh - 40px); padding-bottom: 0; border-radius: 16px;
+  width: 400px; --wr-max: calc(100vh - 40px); padding-bottom: 0; border-radius: 16px;
   box-shadow: 0 0 0 1px rgba(20,24,22,.07), 0 18px 48px -12px rgba(20,24,22,.28);
-  animation: wr-rise .2s ease;
+  animation: wr-panel .36s ${SOFT};
 }
+.docked .body iframe { height: var(--wr-h); }
+.docked.right .dialog { transform-origin: 100% 100%; }
+.docked.left .dialog { transform-origin: 0 100%; }
+.closing { pointer-events: none; animation: wr-fade-out .2s ease forwards; }
+.closing .dialog { animation: wr-sheet-out .2s cubic-bezier(.4,0,1,1) forwards; }
+.closing.docked .dialog { animation: wr-panel-out .16s ease-in forwards; }
 .inline { position: relative; display: block; width: 100%; }
 .inline iframe { display: block; width: 100%; height: 640px; border: 0; background: transparent; }
 .fallback {
@@ -302,14 +323,19 @@ button:focus-visible, a:focus-visible { outline: 3px solid #2563eb; outline-offs
 .fallback a { color: inherit; font-weight: 600; text-decoration: underline; }
 .sentinel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-height: 480px) {
-  .dialog { max-width: none; height: 100%; max-height: none; border-radius: 0; }
+  .dialog { max-width: none; --wr-h: 100%; border-radius: 0; }
+  .body iframe { height: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .overlay, .dialog, .launcher { animation: none; transition: none; }
+  .overlay, .dialog, .launcher, .close, iframe { animation: none !important; transition: none !important; }
 }
 @keyframes wr-fade { from { opacity: 0; } }
 @keyframes wr-rise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes wr-sheet { from { transform: translateY(100%); } }
+@keyframes wr-panel { from { opacity: 0; transform: translateY(16px) scale(.94); } }
+@keyframes wr-fade-out { to { opacity: 0; } }
+@keyframes wr-sheet-out { to { transform: translateY(100%); } }
+@keyframes wr-panel-out { to { opacity: 0; transform: translateY(8px) scale(.97); } }
 `;
 
 type IconPart = [tag: string, attributes: Record<string, string>];
@@ -428,6 +454,7 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
   let everOpened = false;
   let pendingOpen: OpenTrigger | null = null;
   let autoTimer = 0;
+  let closeTimer = 0;
   let returnFocus: HTMLElement | null = null;
   let previousOverflow: string | null = null;
   let preconnected = false;
@@ -514,6 +541,8 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
     const iframe = doc.createElement("iframe");
     iframe.title = texts.dialogLabel;
     iframe.setAttribute("allow", "payment");
+    // Affiché une fois la page arrivée : pas de rectangle vide qui clignote
+    iframe.addEventListener("load", () => iframe.classList.add("shown"));
     iframe.src = url;
 
     const fallback = doc.createElement("div");
@@ -538,6 +567,7 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
 
   function frameReady(frame: Frame) {
     frame.ready = true;
+    frame.iframe.classList.add("shown");
     win.clearTimeout(frame.timer);
     frame.fallback.hidden = true;
   }
@@ -663,6 +693,7 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
     buildDialog();
     if (!overlay) return;
     returnFocus = activeElement();
+    win.clearTimeout(closeTimer);
     overlay.hidden = false;
     open = true;
     everOpened = true;
@@ -677,9 +708,27 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
     track("widget_open", trigger);
   }
 
+  /** Le visiteur a-t-il des animations (navigateur et préférence) ? */
+  function animated(): boolean {
+    return (
+      typeof overlay?.getAnimations === "function" &&
+      typeof win.matchMedia === "function" &&
+      !win.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
   function close() {
     if (!open || !overlay) return;
-    overlay.hidden = true;
+    const closed = overlay;
+    if (animated()) {
+      // Le widget est fermé tout de suite ; seule la fenêtre finit de sortir
+      closed.classList.add("closing");
+      closeTimer = win.setTimeout(() => {
+        closed.hidden = true;
+      }, CLOSE_MS);
+    } else {
+      closed.hidden = true;
+    }
     open = false;
     if (launcher) {
       launcher.setAttribute("aria-expanded", "false");
@@ -944,6 +993,7 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
       safe(() => {
         if (open) close();
         win.clearTimeout(autoTimer);
+        win.clearTimeout(closeTimer);
         for (const f of [dialogFrame, inlineFrame]) if (f) win.clearTimeout(f.timer);
         observer?.disconnect();
         for (const c of cleanups.splice(0)) c();

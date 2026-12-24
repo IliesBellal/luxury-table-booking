@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { Field, FieldGroup } from "@/components/FormFields";
+import { SmoothHeight } from "@/components/Motion";
 import { TextButton } from "@/components/TextButton";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
@@ -28,14 +29,14 @@ export function FindBooking({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="border-t border-border px-5 py-3 xwide:px-6">
+    <SmoothHeight className="border-t border-border px-5 py-3 xwide:px-6">
       <div className="flex justify-center">
         <TextButton onClick={() => setOpen((v) => !v)} aria-expanded={open} className="my-0 text-muted-foreground">
           {t("find.title")}
         </TextButton>
       </div>
       {open && (
-        <div className="mx-auto max-w-sm space-y-4 pb-3 pt-2">
+        <div className="mx-auto max-w-sm animate-rise space-y-4 pb-3 pt-2">
           {remembered.length > 0 && (
             <div>
               <p className="text-[13px] text-muted-foreground">{t("find.onDevice")}</p>
@@ -44,10 +45,13 @@ export function FindBooking({ slug }: { slug: string }) {
                   key={n}
                   type="button"
                   onClick={() => goTo(n)}
-                  className="flex h-11 w-full items-center justify-between border-b border-border text-sm tabular-nums tracking-wide transition-colors hover:border-foreground/40"
+                  className="group flex h-11 w-full items-center justify-between border-b border-border text-sm tabular-nums tracking-wide transition-colors hover:border-foreground/40"
                 >
                   {n}
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+                  <ChevronRight
+                    className="h-4 w-4 text-muted-foreground transition-transform duration-200 ease-soft group-hover:translate-x-0.5"
+                    strokeWidth={1.5}
+                  />
                 </button>
               ))}
             </div>
@@ -76,6 +80,6 @@ export function FindBooking({ slug }: { slug: string }) {
           </form>
         </div>
       )}
-    </div>
+    </SmoothHeight>
   );
 }

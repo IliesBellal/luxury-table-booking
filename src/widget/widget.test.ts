@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DOCKED_QUERY,
+  CLOSE_MS,
   READY_TIMEOUT_MS,
   arrivesFromOutside,
   bootWidget,
@@ -398,6 +399,32 @@ describe("panneau ancré (écran assez grand)", () => {
 
     (floating().querySelector(".close") as HTMLButtonElement).click();
     expect(launcher()!.hidden).toBe(false);
+  });
+
+  it("fermeture animée : fermé tout de suite, retiré ensuite, rouvrable entre-temps", async () => {
+    await boot({});
+    launcher()!.click();
+    // jsdom ne connaît pas les animations : le navigateur, si
+    overlay()!.getAnimations = () => [];
+    vi.useFakeTimers();
+    try {
+      handle!.api.close();
+      expect(handle!.isOpen()).toBe(false);
+      expect(launcher()!.hidden).toBe(false);
+      expect(overlay()!.hidden).toBe(false);
+      expect(overlay()!.classList.contains("closing")).toBe(true);
+      vi.advanceTimersByTime(CLOSE_MS);
+      expect(overlay()!.hidden).toBe(true);
+
+      launcher()!.click();
+      handle!.api.close();
+      launcher()!.click();
+      vi.advanceTimersByTime(CLOSE_MS * 2);
+      expect(overlay()!.hidden).toBe(false);
+      expect(overlay()!.classList.contains("closing")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("Échap ferme depuis le panneau, pas depuis le reste de la page", async () => {

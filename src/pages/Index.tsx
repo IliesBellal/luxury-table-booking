@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { ChevronDown, ChevronRight, Hourglass, SearchX } from "lucide-react";
 import { BookingForm, type BookingFormData } from "@/components/BookingForm";
 import { BookingPicker } from "@/components/BookingPicker";
 import { BookingShell } from "@/components/BookingShell";
 import { FindBooking } from "@/components/FindBooking";
+import { SOFT, Swap } from "@/components/Motion";
 import { BackButton, RestaurantInfo } from "@/components/RestaurantHeader";
 import { TextButton } from "@/components/TextButton";
 import { WaitlistSheet } from "@/components/WaitlistSheet";
@@ -25,6 +26,21 @@ import { getWaitlistToken, rememberBooking } from "@/lib/storage";
 
 type Step = "pick" | "details";
 
+/**
+ * Passage d'une étape à l'autre : l'écran part vers la gauche en avançant, vers
+ * la droite en revenant. La sortie, brève, laisse voir l'horaire choisi.
+ */
+const stepMotion: Variants = {
+  enter: (way: number) => ({ opacity: 0, x: 28 * way, y: way ? 0 : 8 }),
+  shown: { opacity: 1, x: 0, y: 0, transition: { duration: 0.32, ease: SOFT } },
+  leave: (way: number) => ({
+    opacity: 0,
+    x: -20 * way,
+    pointerEvents: "none",
+    transition: { duration: 0.14, ease: "easeIn" },
+  }),
+};
+
 /** Jours consultés à l'arrivée pour trouver le premier qui a des horaires. */
 const MAX_SEARCHED_DAYS = 6;
 
@@ -35,6 +51,8 @@ export default function Index() {
   const { data: restaurant, isLoading: restaurantLoading, error: restaurantError } = useRestaurant(slug);
 
   const [step, setStep] = useState<Step>("pick");
+  // 1 : en avant, -1 : retour, 0 : arrivée
+  const [way, setWay] = useState(0);
   const [guests, setGuests] = useState(2);
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
@@ -93,13 +111,12 @@ export default function Index() {
     if (restaurant && slotsShown && !searching) trackStep("slots_view", slug);
   }, [restaurant, slotsShown, searching, slug]);
 
-  // Changement d'étape : haut de page, et focus sur le titre de l'étape
+  // Changement d'étape : focus sur le titre de l'étape ; retour en haut de page
+  // entre les deux écrans (onExitComplete)
   const goTo = useCallback((next: Step) => {
     setStep(next);
-    window.setTimeout(() => {
-      window.scrollTo({ top: 0, behavior: "instant" });
-      heading.current?.focus();
-    });
+    setWay(next === "details" ? 1 : -1);
+    window.setTimeout(() => heading.current?.focus({ preventScroll: true }));
   }, []);
 
   const handleGuests = useCallback((n: number) => {
@@ -213,7 +230,11 @@ export default function Index() {
                 <span className="text-xl font-medium leading-snug tracking-tight [overflow-wrap:anywhere]">
                   {restaurant?.merchant.business_name}
                 </span>
-                <ChevronDown className="mt-1.5 h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+                <ChevronDown
+                  className="mt-1.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-soft group-data-[state=open]:rotate-180"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
               </span>
               <span className="mt-1 block text-[13px] leading-relaxed text-muted-foreground">
                 {address && [`${address.street_number} ${address.street}`.trim(), address.city].filter(Boolean).join(", ")}
@@ -238,7 +259,7 @@ export default function Index() {
           tabIndex={-1}
           className="sr-only text-lg font-medium tracking-tight outline-none focus-visible:ring-0 focus-visible:ring-offset-0 xwide:not-sr-only xwide:!py-2"
         >
-          {step === "pick" ? t("common.bookTable") : t("booking.yourDetails")}
+          <Swap value={step === "pick" ? t("common.bookTable") : t("booking.yourDetails")} />
         </h2>
       </div>
 
@@ -251,67 +272,71 @@ export default function Index() {
           <Skeleton className="h-36 rounded-lg" />
         </div>
       ) : (
-        <motion.div key={step} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
-          {step === "pick" ? (
-            <>
-              {existingWaitlistToken && (
-                <button
-                  type="button"
-                  onClick={() => navigate(embedPath(`/restaurant/${slug}/attente/${existingWaitlistToken}`))}
-                  className="flex min-h-11 w-full items-center gap-3 border-b border-border px-5 py-2.5 text-left text-sm transition-colors hover:bg-secondary xwide:px-6"
-                >
-                  <Hourglass className="h-[18px] w-[18px] shrink-0 text-muted-foreground" strokeWidth={1.5} />
-                  <span className="min-w-0 flex-1">{t("booking.onWaitlist")}</span>
-                  <span className="sr-only">{t("booking.seePosition")}</span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
-                </button>
-              )}
-              <div className="px-5 pb-6 pt-[18px] xwide:px-6 xwide:pt-2">
-                <BookingPicker
-                  restaurant={restaurant}
-                  today={today}
-                  guests={guests}
-                  onGuests={handleGuests}
-                  date={date}
-                  onDate={handleDate}
-                  availability={availability}
-                  slot={selectedSlot}
-                  onSlot={handleSlot}
-                  searching={searching}
-                >
-                  {/* Aucun créneau : proposer la liste d'attente */}
-                  {date && !hasSlot && (
-                    <div className="space-y-3">
-                      <p className="text-sm leading-relaxed text-muted-foreground">{t("booking.fullDay")}</p>
-                      <Button variant="outline" className="w-full" onClick={() => setWaitlistOpen(true)}>
-                        {t("waitlist.join")}
-                      </Button>
-                    </div>
+        <div className="overflow-x-clip">
+          <AnimatePresence mode="wait" custom={way} onExitComplete={() => window.scrollTo({ top: 0, behavior: "instant" })}>
+            <motion.div key={step} custom={way} variants={stepMotion} initial="enter" animate="shown" exit="leave">
+              {step === "pick" ? (
+                <>
+                  {existingWaitlistToken && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(embedPath(`/restaurant/${slug}/attente/${existingWaitlistToken}`))}
+                      className="flex min-h-11 w-full items-center gap-3 border-b border-border px-5 py-2.5 text-left text-sm transition-colors hover:bg-secondary xwide:px-6"
+                    >
+                      <Hourglass className="h-[18px] w-[18px] shrink-0 text-muted-foreground" strokeWidth={1.5} />
+                      <span className="min-w-0 flex-1">{t("booking.onWaitlist")}</span>
+                      <span className="sr-only">{t("booking.seePosition")}</span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
+                    </button>
                   )}
-                </BookingPicker>
-              </div>
-              <FindBooking slug={slug} />
-            </>
-          ) : (
-            <div className="space-y-[18px] px-5 pb-6 pt-[18px] xwide:px-6 xwide:pt-2">
-              <div className="flex min-h-5 items-center justify-between gap-3 xwide:hidden">
-                <p className="text-[15px] font-medium">
-                  {t("booking.summary", { people: people(guests), date: shortDate, time: selectedSlot ?? "" })}
-                </p>
-                <TextButton onClick={() => goTo("pick")}>{t("reservation.modify")}</TextButton>
-              </div>
-              <BookingForm
-                onSubmit={(data) => createMutation.mutate(data)}
-                isSubmitting={createMutation.isPending}
-                defaultValues={draft.current}
-                onDraft={(values) => {
-                  draft.current = values;
-                }}
-                guaranteePolicy={guaranteePolicy}
-              />
-            </div>
-          )}
-        </motion.div>
+                  <div className="px-5 pb-6 pt-[18px] xwide:px-6 xwide:pt-2">
+                    <BookingPicker
+                      restaurant={restaurant}
+                      today={today}
+                      guests={guests}
+                      onGuests={handleGuests}
+                      date={date}
+                      onDate={handleDate}
+                      availability={availability}
+                      slot={selectedSlot}
+                      onSlot={handleSlot}
+                      searching={searching}
+                    >
+                      {/* Aucun créneau : proposer la liste d'attente */}
+                      {date && !hasSlot && (
+                        <div className="animate-rise space-y-3">
+                          <p className="text-sm leading-relaxed text-muted-foreground">{t("booking.fullDay")}</p>
+                          <Button variant="outline" className="w-full" onClick={() => setWaitlistOpen(true)}>
+                            {t("waitlist.join")}
+                          </Button>
+                        </div>
+                      )}
+                    </BookingPicker>
+                  </div>
+                  <FindBooking slug={slug} />
+                </>
+              ) : (
+                <div className="space-y-[18px] px-5 pb-6 pt-[18px] xwide:px-6 xwide:pt-2">
+                  <div className="flex min-h-5 items-center justify-between gap-3 xwide:hidden">
+                    <p className="text-[15px] font-medium">
+                      {t("booking.summary", { people: people(guests), date: shortDate, time: selectedSlot ?? "" })}
+                    </p>
+                    <TextButton onClick={() => goTo("pick")}>{t("reservation.modify")}</TextButton>
+                  </div>
+                  <BookingForm
+                    onSubmit={(data) => createMutation.mutate(data)}
+                    isSubmitting={createMutation.isPending}
+                    defaultValues={draft.current}
+                    onDraft={(values) => {
+                      draft.current = values;
+                    }}
+                    guaranteePolicy={guaranteePolicy}
+                  />
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
       )}
 
       <WaitlistSheet slug={slug} partySize={guests} open={waitlistOpen} onOpenChange={setWaitlistOpen} />
@@ -323,7 +348,9 @@ function RecapRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="border-t border-foreground/10 py-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 min-h-6 text-base font-medium">{value}</dd>
+      <dd className="mt-0.5 min-h-6 text-base font-medium">
+        <Swap value={value} />
+      </dd>
     </div>
   );
 }

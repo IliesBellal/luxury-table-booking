@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import { Ban, Check, CreditCard, Hourglass, Loader2, Sparkles, Timer, UtensilsCrossed, X } from "lucide-react";
 import {
   GuaranteeCard,
@@ -305,7 +304,7 @@ export default function Reservation() {
             </Button>
           </div>
         ) : booking && screen ? (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }} className="space-y-5">
+          <div className="wr-cascade space-y-5">
             <StatusHeading
               icon={screen.icon}
               iconClass={screen.iconClass}
@@ -401,53 +400,55 @@ export default function Reservation() {
             )}
 
             {/* Actions */}
-            {confirmCancel ? (
-              <ConfirmPanel
-                question={
-                  lateFeeCents > 0
-                    ? lateCancelQuestion(
-                        lateFeeCents,
-                        !!booking.guarantee?.auto_charge,
-                        restaurant?.guarantee?.auto_charge_delay_days
-                      )
-                    : t("reservation.cancelQuestion")
-                }
-                confirmLabel={cancelMutation.isPending ? t("reservation.cancelling") : t("reservation.cancelYes")}
-                pending={cancelMutation.isPending}
-                onConfirm={() => cancelMutation.mutate()}
-                onCancel={() => setConfirmCancel(false)}
-              />
-            ) : (
-              <div className="flex flex-wrap items-center justify-center gap-x-6">
-                {booking.modifiable && !awaitingGuarantee && (
-                  <TextButton className="my-0" onClick={openEdit}>
-                    {t("reservation.modify")}
+            <div>
+              {confirmCancel ? (
+                <ConfirmPanel
+                  question={
+                    lateFeeCents > 0
+                      ? lateCancelQuestion(
+                          lateFeeCents,
+                          !!booking.guarantee?.auto_charge,
+                          restaurant?.guarantee?.auto_charge_delay_days
+                        )
+                      : t("reservation.cancelQuestion")
+                  }
+                  confirmLabel={cancelMutation.isPending ? t("reservation.cancelling") : t("reservation.cancelYes")}
+                  pending={cancelMutation.isPending}
+                  onConfirm={() => cancelMutation.mutate()}
+                  onCancel={() => setConfirmCancel(false)}
+                />
+              ) : (
+                <div className="flex animate-rise flex-wrap items-center justify-center gap-x-6">
+                  {booking.modifiable && !awaitingGuarantee && (
+                    <TextButton className="my-0" onClick={openEdit}>
+                      {t("reservation.modify")}
+                    </TextButton>
+                  )}
+                  {booking.cancelable && (
+                    <TextButton className="my-0" onClick={() => setConfirmCancel(true)}>
+                      {t("reservation.cancel")}
+                    </TextButton>
+                  )}
+                  {embedded && (
+                    <TextButton
+                      className="my-0"
+                      onClick={() =>
+                        window.open(
+                          publicUrl(`/restaurant/${slug}/booking/${encodeURIComponent(booking.booking_number)}`),
+                          "_blank",
+                          "noopener,noreferrer"
+                        )
+                      }
+                    >
+                      {t("reservation.viewBooking")}
+                    </TextButton>
+                  )}
+                  <TextButton className="my-0" onClick={() => navigate(embedPath(`/restaurant/${slug}`))}>
+                    {t("reservation.newBooking")}
                   </TextButton>
-                )}
-                {booking.cancelable && (
-                  <TextButton className="my-0" onClick={() => setConfirmCancel(true)}>
-                    {t("reservation.cancel")}
-                  </TextButton>
-                )}
-                {embedded && (
-                  <TextButton
-                    className="my-0"
-                    onClick={() =>
-                      window.open(
-                        publicUrl(`/restaurant/${slug}/booking/${encodeURIComponent(booking.booking_number)}`),
-                        "_blank",
-                        "noopener,noreferrer"
-                      )
-                    }
-                  >
-                    {t("reservation.viewBooking")}
-                  </TextButton>
-                )}
-                <TextButton className="my-0" onClick={() => navigate(embedPath(`/restaurant/${slug}`))}>
-                  {t("reservation.newBooking")}
-                </TextButton>
-              </div>
-            )}
+                </div>
+              )}
+            </div>
             {booking.modifiable && !awaitingGuarantee && booking.remaining_updates < 3 && (
               <p className="text-center text-xs text-muted-foreground">
                 {booking.remaining_updates > 0
@@ -455,7 +456,7 @@ export default function Reservation() {
                   : t("reservation.noMoreUpdates")}
               </p>
             )}
-          </motion.div>
+          </div>
         ) : null}
       </div>
 

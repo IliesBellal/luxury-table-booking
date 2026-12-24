@@ -61,7 +61,7 @@ describe("parcours de réservation", () => {
       booking: { booking_number: "AB12", status: "confirmed" },
     } as unknown as Awaited<ReturnType<typeof api.createBooking>>);
     show();
-    fireEvent.click(await screen.findByRole("button", { name: "19:00" }));
+    fireEvent.click(await screen.findByRole("button", { name: "19:00" }, { timeout: 4000 }));
     expect(requested()).toEqual([
       ["2026-12-24", 2],
       ["2026-12-25", 2],
