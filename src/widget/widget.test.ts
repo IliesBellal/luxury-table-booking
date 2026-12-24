@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  DOCKED_QUERY,
   READY_TIMEOUT_MS,
   arrivesFromOutside,
   bootWidget,
@@ -379,7 +380,75 @@ describe("ouverture et fermeture", () => {
   });
 });
 
+describe("panneau ancré (écran assez grand)", () => {
+  let docked = true;
+  beforeEach(() => {
+    docked = true;
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === DOCKED_QUERY && docked }));
+  });
+
+  it("la page reste utilisable : ni voile, ni défilement bloqué, ni focus piégé", async () => {
+    await boot({});
+    launcher()!.click();
+    expect(overlay()!.className).toBe("overlay docked left");
+    expect(floating().querySelector('[role="dialog"]')!.hasAttribute("aria-modal")).toBe(false);
+    expect(document.documentElement.style.overflow).toBe("");
+    expect(launcher()!.hidden).toBe(true);
+    expect(Array.from(floating().querySelectorAll<HTMLElement>(".sentinel")).map((s) => s.tabIndex)).toEqual([-1, -1]);
+
+    (floating().querySelector(".close") as HTMLButtonElement).click();
+    expect(launcher()!.hidden).toBe(false);
+  });
+
+  it("Échap ferme depuis le panneau, pas depuis le reste de la page", async () => {
+    document.body.innerHTML = '<input id="champ">';
+    await boot({});
+    launcher()!.click();
+    document.getElementById("champ")!.focus();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(handle!.isOpen()).toBe(true);
+    (floating().querySelector(".close") as HTMLButtonElement).focus();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(handle!.isOpen()).toBe(false);
+  });
+
+  it("ouverture automatique : le focus du visiteur ne bouge pas", async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '<input id="champ">';
+    await boot({ "data-auto-open": "1" });
+    document.getElementById("champ")!.focus();
+    vi.advanceTimersByTime(1000);
+    expect(handle!.isOpen()).toBe(true);
+    expect(document.activeElement!.id).toBe("champ");
+  });
+
+  it("fenêtre rétrécie puis agrandie : passe d'un mode à l'autre", async () => {
+    document.documentElement.style.overflow = "clip";
+    await boot({});
+    launcher()!.click();
+    docked = false;
+    window.dispatchEvent(new Event("resize"));
+    expect(overlay()!.className).toBe("overlay");
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    docked = true;
+    window.dispatchEvent(new Event("resize"));
+    expect(document.documentElement.style.overflow).toBe("clip");
+  });
+});
+
 describe("messages du parcours", () => {
+  it("la fenêtre suit la hauteur du parcours, sauf quand elle est fermée", async () => {
+    await boot({});
+    launcher()!.click();
+    const dialog = floating().querySelector<HTMLElement>(".dialog")!;
+    const source = dialogIframe()!.contentWindow;
+    message(source, { type: "wr:resize", height: 612.6 });
+    expect(dialog.style.getPropertyValue("--wr-height")).toBe("613px");
+    window.WelloResto!.close();
+    message(source, { type: "wr:resize", height: 4000 });
+    expect(dialog.style.getPropertyValue("--wr-height")).toBe("613px");
+  });
+
   it("origine et cadre vérifiés ; Terminer ferme la fenêtre", async () => {
     await boot({});
     launcher()!.click();
@@ -445,6 +514,7 @@ describe("mode dans la page", () => {
     const iframe = inline.querySelector("iframe")!;
     expect(document.getElementById("zone")!.contains(inline.host)).toBe(true);
     expect(sentEvents().map((e) => [e.type, e.detail])).toContainEqual(["widget_open", "inline"]);
+    expect(new URL(iframe.src).searchParams.get("layout")).toBe("inline");
 
     message(iframe.contentWindow, { type: "wr:resize", height: 812.4 });
     expect(iframe.style.height).toBe("812px");

@@ -10,7 +10,7 @@ export function AnimatedCheck({ className }: { className?: string }) {
         r="23.5"
         fill="none"
         stroke="currentColor"
-        strokeWidth="2.5"
+        strokeWidth="1.25"
         initial={{ pathLength: 0, opacity: 0.9 }}
         animate={{ pathLength: 1, opacity: 1 }}
         transition={{ duration: 0.5, ease: "easeOut" }}
@@ -18,7 +18,7 @@ export function AnimatedCheck({ className }: { className?: string }) {
       <motion.path
         fill="none"
         stroke="currentColor"
-        strokeWidth="3.5"
+        strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
         d="M15 27.5l7.5 7.5L37 19"

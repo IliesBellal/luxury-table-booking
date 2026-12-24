@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { motion, AnimatePresence } from "framer-motion";
-import { AlertTriangle, BellRing, Check, Clock, Users, X } from "lucide-react";
-import { RestaurantHeader } from "@/components/RestaurantHeader";
+import { BellRing, Check, Hourglass, X } from "lucide-react";
+import { BookingShell } from "@/components/BookingShell";
+import { ConfirmPanel } from "@/components/ConfirmPanel";
+import { DetailList, DetailRow, StatusHeading } from "@/components/StatusParts";
+import { TextButton } from "@/components/TextButton";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/hooks/use-toast";
 import { formatDate, people, pluralKey, t, tp } from "@/i18n";
 import { tx } from "@/i18n/rich";
-import { cn } from "@/lib/utils";
 import { useRestaurant, useSlug } from "@/hooks/use-restaurant";
 import {
   ApiError,
@@ -30,7 +31,7 @@ export default function Waitlist() {
   const queryClient = useQueryClient();
   const { data: restaurant } = useRestaurant(slug);
 
-  const [leaveBanner, setLeaveBanner] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   // Tick minute pour rafraîchir le compte à rebours entre deux polls
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -68,7 +69,7 @@ export default function Waitlist() {
     onError: (e: ApiError) => {
       toast({ title: t("common.error"), description: e.message, variant: "destructive" });
     },
-    onSettled: () => setLeaveBanner(false),
+    onSettled: () => setConfirmLeave(false),
   });
 
   const entry = state?.entry;
@@ -79,209 +80,103 @@ export default function Waitlist() {
     ? Math.max(0, Math.round((expiresAt.getTime() - Date.now()) / 60_000))
     : null;
 
+  const joinedAt = entry ? parseUtcTimestamp(entry.created_at) : null;
+
   return (
-    <div className="min-h-screen bg-background">
-      {/* Bandeau de confirmation de sortie */}
-      <AnimatePresence>
-        {leaveBanner && (
-          <motion.div
-            initial={{ y: -80, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -80, opacity: 0 }}
-            transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="fixed top-0 left-0 right-0 z-50 bg-destructive text-destructive-foreground px-4 py-3 shadow-lg"
-          >
-            <div className="mx-auto max-w-md flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-                <p className="text-sm font-medium">{t("waitlist.leaveQuestion")}</p>
-              </div>
-              <div className="flex gap-2 shrink-0">
-                <button
-                  onClick={() => setLeaveBanner(false)}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-destructive-foreground/20 hover:bg-destructive-foreground/30 transition-colors"
-                >
-                  {t("common.no")}
-                </button>
-                <button
-                  onClick={() => leaveMutation.mutate()}
-                  disabled={leaveMutation.isPending}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-destructive-foreground text-destructive hover:opacity-90 transition-colors"
-                >
-                  {t("waitlist.leaveYes")}
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="mx-auto max-w-md px-4 py-6 space-y-6">
-        <div className="rounded-xl bg-card p-4 shadow-sm">
-          <RestaurantHeader
-            merchant={restaurant?.merchant}
-            handicapAccess={restaurant?.merchant.handicap_access}
-          />
-        </div>
-
+    <BookingShell merchant={restaurant?.merchant} handicapAccess={restaurant?.merchant.handicap_access}>
+      <div className="space-y-5 px-5 pb-4 pt-6">
         {isLoading ? (
-          <div className="rounded-xl bg-card p-6 shadow-sm space-y-4">
-            <Skeleton className="h-16 w-16 rounded-full mx-auto" />
-            <Skeleton className="h-8 w-3/4 mx-auto" />
-            <Skeleton className="h-4 w-1/2 mx-auto" />
+          <div className="space-y-4" aria-busy="true">
+            <Skeleton className="h-11 w-11 rounded-full" />
+            <Skeleton className="h-7 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
           </div>
         ) : error ? (
-          <div className="rounded-xl bg-card p-8 shadow-sm text-center space-y-3">
-            <X className="h-12 w-12 mx-auto text-destructive" />
-            <h2 className="text-xl font-bold text-foreground">{error.message}</h2>
+          <>
+            <StatusHeading icon={X} iconClass="text-destructive" title={error.message} />
             <Button variant="outline" onClick={() => navigate(embedPath(`/restaurant/${slug}`))}>
               {t("common.backHome")}
             </Button>
-          </div>
+          </>
         ) : entry ? (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            className="space-y-6"
-          >
-            {/* Statut */}
-            <div className="rounded-xl bg-card p-6 shadow-sm text-center space-y-3">
+          <>
+            <div role="status">
               {entry.status === "waiting" && (
-                <>
-                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[hsl(45,93%,47%)]/10">
-                    <WaitingDots />
-                  </div>
-                  <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                    {t("waitlist.waitingTitle")}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    {t("waitlist.waitingText", { name: entry.customer_name })}
-                  </p>
-                </>
+                <StatusHeading
+                  icon={Hourglass}
+                  iconClass="text-[hsl(45,80%,35%)]"
+                  title={t("waitlist.waitingTitle")}
+                  text={t("waitlist.waitingText", { name: entry.customer_name })}
+                />
               )}
-
               {entry.status === "notified" && (
-                <>
-                  <motion.div
-                    animate={{ rotate: [0, -12, 12, -8, 8, 0] }}
-                    transition={{ duration: 0.8, repeat: Infinity, repeatDelay: 2 }}
-                    className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[hsl(152,94%,39%)]/10"
-                  >
-                    <BellRing className="h-8 w-8 text-[hsl(152,94%,39%)]" />
-                  </motion.div>
-                  <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                    {t("waitlist.readyTitle")}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    {minutesLeft !== null && minutesLeft > 0
+                <StatusHeading
+                  icon={BellRing}
+                  iconClass="text-[hsl(152,94%,30%)]"
+                  title={t("waitlist.readyTitle")}
+                  text={
+                    minutesLeft !== null && minutesLeft > 0
                       ? tx(pluralKey("waitlist.readyWithin", minutesLeft), {
                           deadline: (
-                            <span className="font-semibold text-foreground">
-                              {tp("waitlist.deadline", minutesLeft)}
-                            </span>
+                            <span className="font-medium text-foreground">{tp("waitlist.deadline", minutesLeft)}</span>
                           ),
                         })
-                      : t("waitlist.ready")}
-                  </p>
-                </>
+                      : t("waitlist.ready")
+                  }
+                />
               )}
-
               {entry.status === "seated" && (
-                <>
-                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[hsl(152,94%,39%)]/10">
-                    <Check className="h-8 w-8 text-[hsl(152,94%,39%)]" />
-                  </div>
-                  <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                    {t("waitlist.seatedTitle")}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">{t("common.enjoyMeal")}</p>
-                </>
+                <StatusHeading
+                  icon={Check}
+                  iconClass="text-[hsl(152,94%,30%)]"
+                  title={t("waitlist.seatedTitle")}
+                  text={t("common.enjoyMeal")}
+                />
               )}
-
               {entry.status === "cancelled" && (
-                <>
-                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-secondary">
-                    <X className="h-8 w-8 text-muted-foreground" />
-                  </div>
-                  <h2 className="text-2xl font-extrabold tracking-tight text-foreground">
-                    {t("waitlist.closedTitle")}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">{t("waitlist.closedText")}</p>
-                </>
+                <StatusHeading
+                  icon={X}
+                  iconClass="text-muted-foreground"
+                  title={t("waitlist.closedTitle")}
+                  text={t("waitlist.closedText")}
+                />
               )}
             </div>
 
-            {/* Détails */}
-            <div className="rounded-xl bg-card p-5 shadow-sm space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary">
-                  <Users className="h-4 w-4 text-muted-foreground" />
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">{t("common.guests")}</p>
-                  <p className="text-sm font-semibold text-foreground">{people(entry.party_size)}</p>
-                </div>
+            <DetailList>
+              <DetailRow label={t("common.guests")}>{people(entry.party_size)}</DetailRow>
+              {joinedAt && (
+                <DetailRow label={t("waitlist.joinedAt")}>
+                  {formatDate(joinedAt, { hour: "2-digit", minute: "2-digit" })}
+                </DetailRow>
+              )}
+            </DetailList>
+
+            {active && <p className="text-xs text-muted-foreground">{t("waitlist.autoRefresh")}</p>}
+
+            {confirmLeave ? (
+              <ConfirmPanel
+                question={t("waitlist.leaveQuestion")}
+                confirmLabel={t("waitlist.leaveYes")}
+                pending={leaveMutation.isPending}
+                onConfirm={() => leaveMutation.mutate()}
+                onCancel={() => setConfirmLeave(false)}
+              />
+            ) : (
+              <div className="flex flex-wrap items-center justify-center gap-x-6">
+                {active && (
+                  <TextButton className="my-0" onClick={() => setConfirmLeave(true)}>
+                    {t("waitlist.leave")}
+                  </TextButton>
+                )}
+                <TextButton className="my-0" onClick={() => navigate(embedPath(`/restaurant/${slug}`))}>
+                  {t("common.bookTable")}
+                </TextButton>
               </div>
-              {(() => {
-                const created = parseUtcTimestamp(entry.created_at);
-                return created ? (
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary">
-                      <Clock className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">{t("waitlist.joinedAt")}</p>
-                      <p className="text-sm font-semibold text-foreground">
-                        {formatDate(created, { hour: "2-digit", minute: "2-digit" })}
-                      </p>
-                    </div>
-                  </div>
-                ) : null;
-              })()}
-            </div>
-
-            {active && (
-              <p className="text-center text-xs text-muted-foreground">
-                {t("waitlist.autoRefresh")}
-              </p>
             )}
-
-            {/* Actions */}
-            {active && (
-              <Button
-                variant="ghost"
-                className="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
-                onClick={() => setLeaveBanner(true)}
-              >
-                {t("waitlist.leave")}
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              className={cn("w-full text-muted-foreground")}
-              onClick={() => navigate(embedPath(`/restaurant/${slug}`))}
-            >
-              {t("common.bookTable")}
-            </Button>
-          </motion.div>
+          </>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-function WaitingDots() {
-  return (
-    <div className="flex gap-1">
-      {[0, 1, 2].map((i) => (
-        <motion.span
-          key={i}
-          className="h-2 w-2 rounded-full bg-[hsl(45,80%,45%)]"
-          animate={{ opacity: [0.3, 1, 0.3] }}
-          transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }}
-        />
-      ))}
-    </div>
+    </BookingShell>
   );
 }

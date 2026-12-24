@@ -7,6 +7,8 @@
 export interface EmbedContext {
   /** Parcours affiché dans le widget */
   embedded: boolean;
+  /** Placé dans la page du restaurant (et non dans la fenêtre du widget) */
+  inline: boolean;
   /** Aperçu du back-office : ni mesure d'audience ni message de réservation */
   preview: boolean;
   /** Langue demandée (brute, voir resolveLocale) */
@@ -29,7 +31,7 @@ const HOST = /^[a-z0-9.-]{1,255}$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
 
 /** Paramètres recopiés lors des navigations internes. */
-const KEPT_PARAMS = ["embed", "preview", "lang", "visit", "src", "host", "parent", "color"] as const;
+const KEPT_PARAMS = ["embed", "layout", "preview", "lang", "visit", "src", "host", "parent", "color"] as const;
 
 function cleanOrigin(value: string): string {
   try {
@@ -54,6 +56,7 @@ export function readEmbedContext(search: string): EmbedContext {
   const color = (params.get("color") ?? "").trim();
   return {
     embedded,
+    inline: embedded && params.get("layout") === "inline",
     preview: embedded && params.get("preview") === "1",
     lang: params.get("lang") ?? "",
     visitId: embedded && UUID.test(visit) ? visit.toLowerCase() : "",
@@ -126,7 +129,7 @@ const OPEN_DIALOG = '[role="dialog"][data-state="open"],[role="alertdialog"][dat
 
 /**
  * Dans le widget : signale à la page du restaurant le chargement (wr:ready),
- * la hauteur du contenu (wr:resize, mode dans la page) et la touche Échap
+ * la hauteur du contenu (wr:resize) et la touche Échap
  * quand aucune fenêtre du parcours n'est ouverte (wr:close). Sans effet
  * hors widget ; une erreur ne bloque jamais l'affichage.
  */
@@ -135,6 +138,7 @@ export function startEmbedBridge() {
   bridgeStarted = true;
   try {
     document.documentElement.classList.add("wr-embed");
+    if (embedContext().inline) document.documentElement.classList.add("wr-inline");
     postToParent("wr:ready");
 
     const target = document.getElementById("root") ?? document.body;

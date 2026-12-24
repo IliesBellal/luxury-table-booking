@@ -30,6 +30,7 @@ describe("readEmbedContext", () => {
     );
     expect(ctx).toEqual({
       embedded: true,
+      inline: false,
       preview: false,
       lang: "fr",
       visitId: VISIT,

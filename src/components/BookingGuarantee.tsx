@@ -119,10 +119,10 @@ export function GuaranteePending({
   const handleComplete = useCallback(() => setPhase("validating"), []);
 
   return (
-    <div className="rounded-xl bg-card p-5 shadow-sm space-y-4" data-testid="guarantee-pending">
+    <div className="space-y-4 border-t border-border pt-5" data-testid="guarantee-pending">
       <div className="flex items-center gap-2">
-        <CreditCard className="h-4 w-4 text-muted-foreground" />
-        <p className="text-sm font-semibold text-foreground">{t("guarantee.title")}</p>
+        <CreditCard className="h-[18px] w-[18px] text-muted-foreground" strokeWidth={1.5} />
+        <p className="text-sm font-medium text-foreground">{t("guarantee.title")}</p>
       </div>
 
       {phase === "validating" && (
@@ -134,9 +134,9 @@ export function GuaranteePending({
       )}
 
       {phase === "slow" && (
-        <div className="space-y-3 text-center py-2">
+        <div className="space-y-3 py-2">
           <p className="text-sm text-muted-foreground">{t("guarantee.slow")}</p>
-          <div className="flex gap-2 justify-center">
+          <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => setPhase("validating")}>
               {t("guarantee.checkAgain")}
             </Button>
@@ -149,7 +149,7 @@ export function GuaranteePending({
       )}
 
       {phase === "expired" && (
-        <p className="text-sm text-muted-foreground text-center py-2">{t("guarantee.expired")}</p>
+        <p className="text-sm text-muted-foreground py-2">{t("guarantee.expired")}</p>
       )}
 
       {phase === "checkout" && checkout && (
@@ -173,7 +173,7 @@ export function GuaranteePending({
           {guarantee?.policy_text && (
             <p className="text-xs text-muted-foreground">{guarantee.policy_text}</p>
           )}
-          <Button className="w-full" onClick={() => retry.mutate()} disabled={retry.isPending}>
+          <Button size="lg" className="w-full" onClick={() => retry.mutate()} disabled={retry.isPending}>
             {retry.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
             {t("guarantee.saveCard")}
           </Button>
@@ -197,16 +197,16 @@ export function GuaranteeCard({ guarantee, timezone }: { guarantee: GuaranteeVie
       })
     : "";
   return (
-    <div className="rounded-xl bg-card p-4 shadow-sm space-y-2" data-testid="guarantee-card">
+    <div className="space-y-2" data-testid="guarantee-card">
       <div className="flex items-center gap-2">
-        <ShieldCheck className="h-4 w-4 text-[hsl(152,94%,30%)]" />
-        <p className="text-sm font-semibold text-foreground">
+        <ShieldCheck className="h-[18px] w-[18px] text-[hsl(152,94%,30%)]" strokeWidth={1.5} />
+        <p className="text-sm font-medium text-foreground">
           {t("guarantee.cardSaved", { card: cardLabel(guarantee.card_brand, guarantee.card_last4) })}
         </p>
       </div>
       {autoChargeOn && (
         <div className="flex items-start gap-2" data-testid="guarantee-auto-charge">
-          <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(45,93%,37%)]" />
+          <CalendarClock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[hsl(45,93%,37%)]" strokeWidth={1.5} />
           <p className="text-sm text-foreground">{t("guarantee.autoChargeOn", { date: autoChargeOn })}</p>
         </div>
       )}
@@ -258,18 +258,18 @@ export function PaymentDueCard({
 
   return (
     <div
-      className="rounded-xl border border-[hsl(45,93%,47%)]/40 bg-card p-5 shadow-sm space-y-3"
+      className="space-y-3 rounded-xl border border-[hsl(45,93%,47%)]/60 p-4"
       data-testid="payment-due"
     >
       <div className="flex items-center gap-2">
-        <Wallet className="h-4 w-4 text-[hsl(45,80%,35%)]" />
-        <p className="text-sm font-semibold text-foreground">{due.fee_label}</p>
+        <Wallet className="h-[18px] w-[18px] text-[hsl(45,80%,35%)]" strokeWidth={1.5} />
+        <p className="text-sm font-medium text-foreground">{due.fee_label}</p>
       </div>
-      <p className="text-2xl font-extrabold tracking-tight text-foreground">
+      <p className="text-[22px] font-medium tracking-tight tabular-nums">
         {formatEuros(due.amount_cents)}
       </p>
       <p className="text-xs text-muted-foreground">{t("guarantee.linkValidUntil", { date: expires })}</p>
-      <Button className="w-full" onClick={() => pay.mutate()} disabled={pay.isPending}>
+      <Button size="lg" className="w-full" onClick={() => pay.mutate()} disabled={pay.isPending}>
         {pay.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
         {t("guarantee.payFees")}
       </Button>

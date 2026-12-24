@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Field, FieldGroup } from "@/components/FormFields";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
 import { t, tp } from "@/i18n";
-import { cn } from "@/lib/utils";
 import { ApiError, joinWaitlist } from "@/lib/api";
 import { embedPath } from "@/lib/embed";
 import { rememberWaitlistToken } from "@/lib/storage";
@@ -59,64 +58,53 @@ export function WaitlistSheet({ slug, partySize, open, onOpenChange }: WaitlistS
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="rounded-t-2xl sm:rounded-t-none sm:max-w-md overflow-y-auto"
+        className="mx-auto max-h-[calc(100%-56px)] max-w-[480px] overflow-y-auto rounded-t-2xl p-5"
       >
-        <SheetHeader className="text-left">
-          <SheetTitle>{t("waitlist.join")}</SheetTitle>
-          <SheetDescription>{tp("waitlist.sheetDescription", partySize)}</SheetDescription>
+        <SheetHeader className="space-y-1.5 pr-8 text-left">
+          <SheetTitle className="text-[17px] font-medium">{t("waitlist.join")}</SheetTitle>
+          <SheetDescription className="leading-relaxed">{tp("waitlist.sheetDescription", partySize)}</SheetDescription>
         </SheetHeader>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5 pb-4">
-          <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-foreground">{t("waitlist.fullName")}</label>
-            <Input
+        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-5">
+          <FieldGroup>
+            <Field
+              className="col-span-2"
+              label={t("waitlist.fullName")}
+              error={errors.name}
               placeholder={t("waitlist.namePlaceholder")}
               autoComplete="name"
+              enterKeyHint="next"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onValue={setName}
               maxLength={200}
             />
-            {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-foreground">{t("common.phone")}</label>
-            <Input
+            <Field
+              className="col-span-2"
+              label={t("common.phone")}
+              error={errors.phone}
               type="tel"
               placeholder={t("common.phonePlaceholder")}
               autoComplete="tel"
               inputMode="tel"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onValue={setPhone}
               maxLength={20}
             />
-            {errors.phone && <p className="text-xs text-destructive">{errors.phone}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-foreground">{t("common.noteOptional")}</label>
-            <Textarea
+            <Field
+              className="col-span-2"
+              label={t("common.noteOptional")}
               placeholder={t("waitlist.notesPlaceholder")}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onValue={setNotes}
               maxLength={500}
-              rows={2}
+              multiline
             />
-          </div>
+          </FieldGroup>
 
-          <button
-            type="submit"
-            disabled={joinMutation.isPending}
-            className={cn(
-              "w-full rounded-xl py-3.5 text-sm font-bold transition-all shadow-sm",
-              "bg-primary text-primary-foreground hover:opacity-90 active:scale-[0.98]",
-              "inline-flex items-center justify-center gap-2",
-              joinMutation.isPending && "opacity-60 cursor-not-allowed"
-            )}
-          >
-            {joinMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+          <Button type="submit" size="lg" className="w-full" disabled={joinMutation.isPending}>
+            {joinMutation.isPending && <Loader2 className="animate-spin" />}
             {joinMutation.isPending ? t("waitlist.joining") : t("waitlist.join")}
-          </button>
+          </Button>
         </form>
       </SheetContent>
     </Sheet>

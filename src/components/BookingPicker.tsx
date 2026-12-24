@@ -1,0 +1,99 @@
+import { useMemo } from "react";
+import { DatePicker } from "@/components/DatePicker";
+import { GuestSelector } from "@/components/GuestSelector";
+import { TextButton } from "@/components/TextButton";
+import { TimeSlotSelector } from "@/components/TimeSlotSelector";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { useAvailability } from "@/hooks/use-availability";
+import { t } from "@/i18n";
+import type { RestaurantInfo } from "@/lib/api";
+import { groupServices, restaurantNow, sameDay } from "@/lib/days";
+import { cn } from "@/lib/utils";
+
+interface BookingPickerProps {
+  restaurant: RestaurantInfo;
+  today: Date;
+  guests: number;
+  onGuests: (n: number) => void;
+  date?: Date;
+  onDate: (day: Date) => void;
+  availability: ReturnType<typeof useAvailability>;
+  slot: string | null;
+  onSlot: (time: string) => void;
+  /** Horaire affiché même indisponible (celui de la réservation modifiée) */
+  keep?: string | null;
+  /** Recherche du premier jour libre en cours : pas encore d'horaires à montrer */
+  searching?: boolean;
+  /** Une seule colonne, quelle que soit la largeur */
+  compact?: boolean;
+  /** Sous les horaires (liste d'attente) */
+  children?: React.ReactNode;
+}
+
+/** Convives, jour et horaire sur un seul écran (création et modification). */
+export function BookingPicker({
+  restaurant,
+  today,
+  guests,
+  onGuests,
+  date,
+  onDate,
+  availability,
+  slot,
+  onSlot,
+  keep,
+  searching,
+  compact,
+  children,
+}: BookingPickerProps) {
+  const { data: slots, error, refetch, isPlaceholderData, isFetching } = availability;
+  const timezone = restaurant.merchant.timezone;
+  const services = useMemo(
+    () =>
+      slots &&
+      groupServices(slots, {
+        nowMinutes: sameDay(date, today) ? restaurantNow(timezone).minutes : undefined,
+        keep,
+      }),
+    [slots, date, today, timezone, keep]
+  );
+
+  return (
+    <div className={cn("grid gap-x-8 gap-y-5", !compact && "wide:grid-cols-2")}>
+      <div className="min-w-0 space-y-5">
+        <GuestSelector
+          value={guests}
+          onChange={onGuests}
+          min={restaurant.minimumPartySize}
+          max={restaurant.maximumPartySize}
+          phone={restaurant.merchant.phone}
+        />
+        <DatePicker value={date} onChange={onDate} restaurant={restaurant} today={today} compact={compact} />
+      </div>
+      <div className="min-w-0 space-y-4">
+        {error ? (
+          <div role="alert" className="space-y-2 py-2">
+            <p className="text-sm text-muted-foreground">{error.message}</p>
+            <TextButton onClick={() => refetch()} disabled={isFetching} className="my-0">
+              {t("common.retry")}
+            </TextButton>
+          </div>
+        ) : services && !searching ? (
+          <TimeSlotSelector services={services} selected={slot} onSelect={onSlot} stale={isPlaceholderData} />
+        ) : date ? (
+          <div className="space-y-2" aria-busy="true">
+            <Skeleton className="h-5 w-14" />
+            <div className="grid grid-cols-4 gap-2">
+              {Array.from({ length: 8 }, (_, i) => (
+                <Skeleton key={i} className="h-11 rounded-lg" />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="py-2 text-sm text-muted-foreground">{t("slots.none")}</p>
+        )}
+        {!error && !isPlaceholderData && !searching && children}
+      </div>
+    </div>
+  );
+}

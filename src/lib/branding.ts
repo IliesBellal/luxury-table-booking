@@ -74,7 +74,9 @@ export function applyBranding(design?: MerchantDesign, override?: string) {
   if (primary) {
     root.style.setProperty("--primary", primary);
     root.style.setProperty("--brand", primary);
-    root.style.setProperty("--ring", primary);
+    // Couleur très claire : l'anneau de focus garde la couleur du texte
+    if (readableTextOn(design.primary_color) === "#ffffff") root.style.setProperty("--ring", primary);
+    else root.style.removeProperty("--ring");
   }
 
   const onPrimary = hexToHslTriple(design.text_color_on_primary_color);

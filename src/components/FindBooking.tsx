@@ -1,27 +1,18 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, ChevronRight, Ticket } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { ChevronRight } from "lucide-react";
+import { Field, FieldGroup } from "@/components/FormFields";
+import { TextButton } from "@/components/TextButton";
 import { Button } from "@/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { t } from "@/i18n";
-import { cn } from "@/lib/utils";
 import { embedPath } from "@/lib/embed";
 import { getRememberedBookings } from "@/lib/storage";
 
-interface FindBookingProps {
-  slug: string;
-}
-
 /**
- * « Vous avez déjà réservé ? » — accès rapide aux réservations mémorisées
- * sur cet appareil + recherche par numéro de réservation.
+ * « Vous avez déjà réservé ? » : réservations mémorisées sur cet appareil et
+ * recherche par numéro.
  */
-export function FindBooking({ slug }: FindBookingProps) {
+export function FindBooking({ slug }: { slug: string }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [number, setNumber] = useState("");
@@ -37,72 +28,54 @@ export function FindBooking({ slug }: FindBookingProps) {
   }
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <div className="rounded-xl bg-card shadow-sm overflow-hidden">
-        <CollapsibleTrigger asChild>
-          <button className="w-full flex items-center justify-between gap-3 p-4 text-left hover:bg-secondary/50 transition-colors">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary">
-                <Ticket className="h-4 w-4 text-muted-foreground" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">{t("find.title")}</p>
-                <p className="text-xs text-muted-foreground">{t("find.subtitle")}</p>
-              </div>
-            </div>
-            <ChevronDown
-              className={cn(
-                "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
-                open && "rotate-180"
-              )}
-            />
-          </button>
-        </CollapsibleTrigger>
-
-        <CollapsibleContent>
-          <div className="px-4 pb-4 space-y-3">
-            {remembered.length > 0 && (
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  {t("find.onDevice")}
-                </p>
-                {remembered.map((n) => (
-                  <button
-                    key={n}
-                    onClick={() => goTo(n)}
-                    className="w-full flex items-center justify-between rounded-lg border border-border px-3 py-2.5 text-sm font-medium text-foreground hover:border-primary/40 hover:shadow-sm transition-all"
-                  >
-                    <span className="font-mono text-xs">{n}</span>
-                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                {t("find.number")}
-              </p>
-              <div className="flex gap-2">
-                <Input
-                  placeholder={t("find.placeholder")}
-                  aria-label={t("find.number")}
-                  value={number}
-                  onChange={(e) => setNumber(e.target.value)}
-                  maxLength={30}
-                  className="font-mono"
-                />
-                <Button type="submit" variant="outline" disabled={!number.trim()}>
-                  {t("find.open")}
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {t("find.hint")}
-              </p>
-            </form>
-          </div>
-        </CollapsibleContent>
+    <div className="border-t border-border px-5 py-3 xwide:px-6">
+      <div className="flex justify-center">
+        <TextButton onClick={() => setOpen((v) => !v)} aria-expanded={open} className="my-0 text-muted-foreground">
+          {t("find.title")}
+        </TextButton>
       </div>
-    </Collapsible>
+      {open && (
+        <div className="mx-auto max-w-sm space-y-4 pb-3 pt-2">
+          {remembered.length > 0 && (
+            <div>
+              <p className="text-[13px] text-muted-foreground">{t("find.onDevice")}</p>
+              {remembered.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => goTo(n)}
+                  className="flex h-11 w-full items-center justify-between border-b border-border text-sm tabular-nums tracking-wide transition-colors hover:border-foreground/40"
+                >
+                  {n}
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+                </button>
+              ))}
+            </div>
+          )}
+          <form onSubmit={handleSubmit} className="space-y-2">
+            <div className="flex items-stretch gap-2">
+              <div className="flex-1">
+                <FieldGroup>
+                  <Field
+                    className="col-span-2"
+                    label={t("find.number")}
+                    placeholder={t("find.placeholder")}
+                    value={number}
+                    onValue={setNumber}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    maxLength={30}
+                  />
+                </FieldGroup>
+              </div>
+              <Button type="submit" variant="outline" className="h-auto" disabled={!number.trim()}>
+                {t("find.open")}
+              </Button>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">{t("find.hint")}</p>
+          </form>
+        </div>
+      )}
+    </div>
   );
 }

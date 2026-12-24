@@ -44,7 +44,7 @@ describe("catalogues", () => {
 describe("t, tp, tx", () => {
   it("remplace les valeurs et garde un {nom} inconnu", () => {
     expect(t("common.forPeopleOn", { people: "2 personnes", date: "lundi" })).toBe("Pour 2 personnes le lundi.");
-    expect(t("booking.findTable", {})).toContain("{date}");
+    expect(t("booking.summary", {})).toContain("{date}");
   });
 
   it("pluriel", () => {

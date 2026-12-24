@@ -156,10 +156,13 @@ async function handle(route) {
 
 async function bookInFrame(frame) {
   await frame.getByRole("heading", { name: "Réserver une table" }).waitFor();
+  // Les horaires du premier jour ouvert sont là sans rien toucher ; on en
+  // choisit un autre dans le calendrier.
+  await frame.getByRole("button", { name: "19:00" }).waitFor();
+  await frame.getByRole("button", { name: "Calendrier" }).click();
   await frame.locator('button[name="day"]:not([disabled])').last().click();
-  await frame.getByRole("button", { name: /^Trouver une table/ }).click();
+  assert.equal(await frame.getByRole("button", { name: "20:00" }).count(), 0, "horaire complet affiché");
   await frame.getByRole("button", { name: "19:00" }).click();
-  await frame.getByRole("button", { name: /^Continuer/ }).click();
   await frame.getByPlaceholder("Jean", { exact: true }).fill("Camille");
   await frame.getByPlaceholder("Dupont", { exact: true }).fill("Martin");
   await frame.getByPlaceholder("jean@email.com").fill("camille@example.test");
@@ -196,7 +199,7 @@ async function main() {
     const errors = [];
     p.on("pageerror", (e) => errors.push(String(e)));
 
-    await check("fenêtre : réservation complète depuis un autre site", async () => {
+    await check("panneau : réservation complète depuis un autre site", async () => {
       await p.goto(`${HOST}/`);
       const launcher = p.locator(".launcher");
       await launcher.waitFor();
@@ -204,6 +207,9 @@ async function main() {
       await shot(p, "1-bouton");
       await launcher.click();
       await p.locator('[role="dialog"]').waitFor();
+      // À côté de la page, qui reste utilisable
+      assert.equal(await p.evaluate(() => document.documentElement.style.overflow), "");
+      assert.equal((await p.locator(".dialog").boundingBox()).width, 400);
       const frame = p.frameLocator('iframe[title="Réservation"]');
       await bookInFrame(frame);
       await frame.getByRole("button", { name: "Terminer" }).waitFor();
@@ -243,8 +249,7 @@ async function main() {
       await p.locator("#site-button").focus();
       await p.keyboard.press("Enter");
       const frame = p.frameLocator('iframe[title="Réservation"]');
-      await frame.getByRole("heading", { name: "Réserver une table" }).waitFor();
-      await frame.getByRole("heading", { name: "Réserver une table" }).click();
+      await frame.getByRole("button", { name: "2 personnes" }).click();
       await p.keyboard.press("Escape");
       await p.locator(".overlay").waitFor({ state: "hidden" });
       assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.id), "site-button");
@@ -264,15 +269,20 @@ async function main() {
       await shot(p, "3-dans-la-page");
     });
 
-    await check("mobile : fenêtre plein écran", async () => {
+    await check("mobile : feuille venant du bas, à la hauteur du parcours, sans défilement", async () => {
       const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       await mobile.route("**/*", handle);
       const m = await mobile.newPage();
       await m.goto(`${HOST}/`);
       await m.locator(".launcher").tap();
       await m.frameLocator('iframe[title="Réservation"]').getByRole("heading", { name: "Réserver une table" }).waitFor();
+      await m.frameLocator('iframe[title="Réservation"]').getByRole("button", { name: "19:00" }).waitFor();
+      await m.waitForTimeout(600); // fin de l'ouverture
       const box = await m.locator(".dialog").boundingBox();
-      assert.ok(box && box.width === 390 && Math.round(box.height) === 844, JSON.stringify(box));
+      assert.ok(box && box.width === 390 && box.y > 32 && Math.round(box.y + box.height) === 844, JSON.stringify(box));
+      const page = m.frameLocator('iframe[title="Réservation"]').locator("html");
+      assert.ok(await page.evaluate((e) => e.scrollHeight <= e.clientHeight), "le parcours défile");
+      assert.equal(await m.evaluate(() => document.documentElement.style.overflow), "hidden");
       await shot(m, "4-mobile");
       await mobile.close();
     });

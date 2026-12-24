@@ -42,9 +42,8 @@ export function StatusBadge({ status }: StatusBadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold",
-        c.className,
-        c.pulse && "animate-pulse"
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
+        c.className
       )}
     >
       {c.pulse && <span className="h-1.5 w-1.5 rounded-full bg-current" />}

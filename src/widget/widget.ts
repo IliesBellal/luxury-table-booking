@@ -68,6 +68,11 @@ export const MAX_AUTO_OPEN_SECONDS = 120;
 /** Couleur sans réglage ni configuration (comme l'API, merchantColor) */
 export const DEFAULT_COLOR = "#212529";
 export const RESERVATION_HASH = "#wr-reservation";
+/**
+ * Assez de place : panneau ancré à côté du bouton, la page reste utilisable.
+ * Sinon, fenêtre par-dessus la page (feuille venant du bas sur téléphone).
+ */
+export const DOCKED_QUERY = "(min-width: 641px) and (min-height: 481px)";
 
 const COLOR = /^#[0-9a-f]{6}$/i;
 const SOURCE = /^[a-z0-9_-]{1,32}$/;
@@ -181,10 +186,11 @@ export function frameUrl(
   origin: string,
   attrs: WidgetAttributes,
   settings: WidgetSettings,
-  ctx: { visit: string; host: string; parent: string }
+  ctx: { visit: string; host: string; parent: string; inline?: boolean }
 ): string {
   const p = new URLSearchParams();
   p.set("embed", "1");
+  if (ctx.inline) p.set("layout", "inline");
   p.set("lang", attrs.lang);
   p.set("visit", ctx.visit);
   if (attrs.source) p.set("src", attrs.source);
@@ -242,37 +248,50 @@ export const WIDGET_CSS = `
   display: inline-flex; align-items: center; gap: 8px;
   max-width: calc(100vw - 40px); padding: 13px 22px; border: 0; border-radius: 999px;
   background: var(--wr-color); color: var(--wr-text);
-  font: 600 15px/1.2 ${FONT}; letter-spacing: .01em;
-  box-shadow: 0 6px 20px rgba(0,0,0,.18), 0 2px 6px rgba(0,0,0,.12);
+  font: 500 15px/1.2 ${FONT};
+  box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 8px 24px -6px rgba(0,0,0,.28);
   cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: transform .15s ease, box-shadow .15s ease;
 }
 .launcher.right { right: 20px; }
 .launcher.left { left: 20px; }
-.launcher:hover { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(0,0,0,.22), 0 3px 8px rgba(0,0,0,.14); }
+.launcher:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 12px 28px -6px rgba(0,0,0,.32); }
 .launcher svg { flex: none; }
 button:focus-visible, a:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.launcher[hidden] { display: none; }
 .overlay {
   position: fixed; inset: 0; z-index: 2147483000;
-  display: flex; align-items: center; justify-content: center; padding: 16px;
-  background: rgba(15, 23, 42, .55); animation: wr-fade .2s ease;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(15, 20, 18, .4); animation: wr-fade .2s ease;
 }
 .overlay[hidden] { display: none; }
 .dialog {
   position: relative; display: flex; flex-direction: column;
-  width: 100%; max-width: 480px; height: 100%; max-height: 780px;
-  background: #f6f6f6; border-radius: 16px; overflow: hidden;
-  box-shadow: 0 24px 64px rgba(0,0,0,.28); animation: wr-rise .22s ease;
+  width: 100%; max-width: 640px;
+  height: max(500px, var(--wr-height, 580px));
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: #fff; border-radius: 16px 16px 0 0; overflow: hidden;
+  box-shadow: 0 -8px 32px rgba(15,20,18,.16);
+  transition: height .18s ease; animation: wr-sheet .26s cubic-bezier(.2,.8,.2,1);
 }
-.bar { flex: none; display: flex; align-items: center; justify-content: flex-end; height: 44px; padding: 0 6px; background: #f6f6f6; }
 .close {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; border: 0; border-radius: 999px;
-  background: transparent; color: #1f2937; cursor: pointer;
+  position: absolute; top: 6px; right: 6px; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px;
+  background: transparent; color: #5b625f; cursor: pointer;
 }
-.close:hover { background: #e9e9eb; }
+.close:hover { color: #1d1f1e; }
 .body { position: relative; flex: 1; min-height: 0; }
-.body iframe { display: block; width: 100%; height: 100%; border: 0; background: #f6f6f6; }
+.body iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.overlay.docked { inset: auto; bottom: 20px; background: none; animation: none; }
+.overlay.docked.right { right: 20px; }
+.overlay.docked.left { left: 20px; }
+.docked .dialog {
+  width: 400px; max-height: calc(100vh - 40px); padding-bottom: 0; border-radius: 16px;
+  box-shadow: 0 0 0 1px rgba(20,24,22,.07), 0 18px 48px -12px rgba(20,24,22,.28);
+  animation: wr-rise .2s ease;
+}
 .inline { position: relative; display: block; width: 100%; }
 .inline iframe { display: block; width: 100%; height: 640px; border: 0; background: transparent; }
 .fallback {
@@ -282,15 +301,15 @@ button:focus-visible, a:focus-visible { outline: 3px solid #2563eb; outline-offs
 .fallback[hidden] { display: none; }
 .fallback a { color: inherit; font-weight: 600; text-decoration: underline; }
 .sentinel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (max-width: 640px) {
-  .overlay { padding: 0; }
-  .dialog { max-width: none; max-height: none; border-radius: 0; }
+@media (max-height: 480px) {
+  .dialog { max-width: none; height: 100%; max-height: none; border-radius: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .overlay, .dialog, .launcher { animation: none; transition: none; }
 }
 @keyframes wr-fade { from { opacity: 0; } }
 @keyframes wr-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes wr-sheet { from { transform: translateY(100%); } }
 `;
 
 type IconPart = [tag: string, attributes: Record<string, string>];
@@ -311,7 +330,7 @@ function icon(doc: Document, size: number, parts: IconPart[]): SVGSVGElement {
     viewBox: "0 0 24 24",
     fill: "none",
     stroke: "currentColor",
-    "stroke-width": "2",
+    "stroke-width": "1.5",
     "stroke-linecap": "round",
     "stroke-linejoin": "round",
     "aria-hidden": "true",
@@ -410,14 +429,16 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
   let pendingOpen: OpenTrigger | null = null;
   let autoTimer = 0;
   let returnFocus: HTMLElement | null = null;
-  let previousOverflow = "";
+  let previousOverflow: string | null = null;
   let preconnected = false;
 
   let floatingHost: HTMLElement | null = null;
   let floatingRoot: ShadowRoot | null = null;
   let launcher: HTMLButtonElement | null = null;
   let overlay: HTMLElement | null = null;
+  let dialog: HTMLElement | null = null;
   let closeButton: HTMLButtonElement | null = null;
+  let sentinels: HTMLElement[] = [];
   let dialogFrame: Frame | null = null;
   let inlineHost: HTMLElement | null = null;
   let inlineRoot: ShadowRoot | null = null;
@@ -489,7 +510,7 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
 
   // --- Cadre du parcours ---
   function makeFrame(container: HTMLElement, inline: boolean): Frame {
-    const url = frameUrl(origin, attrs, settings, { visit, host, parent });
+    const url = frameUrl(origin, attrs, settings, { visit, host, parent, inline });
     const iframe = doc.createElement("iframe");
     iframe.title = texts.dialogLabel;
     iframe.setAttribute("allow", "payment");
@@ -531,12 +552,14 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
     doc.body.appendChild(floatingHost);
   }
 
+  const side = () => (settings.position === "bottom-left" ? "left" : "right");
+
   function showLauncher() {
     buildFloating();
     if (!floatingRoot || launcher) return;
     launcher = doc.createElement("button");
     launcher.type = "button";
-    launcher.className = `launcher ${settings.position === "bottom-left" ? "left" : "right"}`;
+    launcher.className = `launcher ${side()}`;
     launcher.style.setProperty("--wr-color", settings.color);
     launcher.style.setProperty("--wr-text", readableTextOn(settings.color));
     launcher.setAttribute("aria-haspopup", "dialog");
@@ -561,19 +584,14 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
 
     const start = doc.createElement("span");
     start.className = "sentinel";
-    start.tabIndex = 0;
     const end = doc.createElement("span");
     end.className = "sentinel";
-    end.tabIndex = 0;
 
-    const dialog = doc.createElement("div");
+    dialog = doc.createElement("div");
     dialog.className = "dialog";
     dialog.setAttribute("role", "dialog");
-    dialog.setAttribute("aria-modal", "true");
     dialog.setAttribute("aria-label", texts.dialogLabel);
 
-    const bar = doc.createElement("div");
-    bar.className = "bar";
     closeButton = doc.createElement("button");
     closeButton.type = "button";
     closeButton.className = "close";
@@ -581,23 +599,53 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
     closeButton.title = texts.close;
     closeButton.appendChild(icon(doc, 20, CLOSE_ICON));
     listen(closeButton, "click", () => close());
-    bar.appendChild(closeButton);
 
     const body = doc.createElement("div");
     body.className = "body";
-    dialog.append(bar, body);
+    dialog.append(closeButton, body);
     overlay.append(start, dialog, end);
 
     // Clic sur le voile (hors de la fenêtre) : fermeture
     listen(overlay, "click", (event) => {
       if (event.target === overlay) close();
     });
-    // Focus piégé : avant la fenêtre → le parcours ; après → « Fermer »
+    // Focus piégé (fenêtre par-dessus la page) : avant la fenêtre → le parcours ; après → « Fermer »
     listen(start, "focus", () => (dialogFrame?.iframe ?? closeButton)?.focus());
     listen(end, "focus", () => closeButton?.focus());
 
+    sentinels = [start, end];
     floatingRoot.appendChild(overlay);
     dialogFrame = makeFrame(body, false);
+    // Fenêtre redimensionnée, téléphone tourné
+    listen(win, "resize", () => {
+      if (open) applyMode();
+    });
+  }
+
+  function isDocked(): boolean {
+    return typeof win.matchMedia === "function" && win.matchMedia(DOCKED_QUERY).matches;
+  }
+
+  /** Panneau ancré, ou fenêtre par-dessus la page (défilement bloqué). */
+  function applyMode() {
+    if (!overlay || !dialog) return;
+    const docked = isDocked();
+    overlay.className = docked ? `overlay docked ${side()}` : "overlay";
+    if (docked) dialog.removeAttribute("aria-modal");
+    else dialog.setAttribute("aria-modal", "true");
+    for (const s of sentinels) s.tabIndex = docked ? -1 : 0;
+    lockScroll(!docked);
+  }
+
+  function lockScroll(lock: boolean) {
+    const style = doc.documentElement.style;
+    if (lock && previousOverflow === null) {
+      previousOverflow = style.overflow;
+      style.overflow = "hidden";
+    } else if (!lock && previousOverflow !== null) {
+      style.overflow = previousOverflow;
+      previousOverflow = null;
+    }
   }
 
   function activeElement(): HTMLElement | null {
@@ -619,11 +667,13 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
     open = true;
     everOpened = true;
     win.clearTimeout(autoTimer);
-    launcher?.setAttribute("aria-expanded", "true");
-    const root = doc.documentElement;
-    previousOverflow = root.style.overflow;
-    root.style.overflow = "hidden";
-    closeButton?.focus();
+    applyMode();
+    if (launcher) {
+      launcher.setAttribute("aria-expanded", "true");
+      launcher.hidden = true;
+    }
+    // Panneau ouvert tout seul : ne pas interrompre le visiteur
+    if (trigger !== "auto" || !isDocked()) closeButton?.focus();
     track("widget_open", trigger);
   }
 
@@ -631,8 +681,11 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
     if (!open || !overlay) return;
     overlay.hidden = true;
     open = false;
-    launcher?.setAttribute("aria-expanded", "false");
-    doc.documentElement.style.overflow = previousOverflow;
+    if (launcher) {
+      launcher.setAttribute("aria-expanded", "false");
+      launcher.hidden = false;
+    }
+    lockScroll(false);
     if (win.location.hash === RESERVATION_HASH) {
       try {
         win.history.replaceState(win.history.state, "", win.location.pathname + win.location.search);
@@ -701,9 +754,11 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
         break;
       case "wr:resize": {
         const h = Number(data.height);
-        if (frame.inline && Number.isFinite(h) && h > 0) {
-          frame.iframe.style.height = `${Math.min(Math.max(Math.round(h), 200), 10000)}px`;
-        }
+        if (!Number.isFinite(h) || h <= 0) break;
+        const height = `${Math.min(Math.max(Math.round(h), 200), 10000)}px`;
+        if (frame.inline) frame.iframe.style.height = height;
+        // Fenêtre fermée : le parcours, masqué, mesure n'importe quoi
+        else if (open) dialog?.style.setProperty("--wr-height", height);
         break;
       }
       case "wr:close":
@@ -766,10 +821,11 @@ export function createWidget(attrs: WidgetAttributes, env: WidgetEnv): WidgetHan
   }
 
   function onKeydown(event: Event) {
-    if (open && (event as KeyboardEvent).key === "Escape") {
-      event.preventDefault();
-      close();
-    }
+    if (!open || (event as KeyboardEvent).key !== "Escape" || event.defaultPrevented) return;
+    // À côté du panneau, la page garde sa touche Échap
+    if (isDocked() && doc.activeElement !== floatingHost) return;
+    event.preventDefault();
+    close();
   }
 
   function onHashChange() {

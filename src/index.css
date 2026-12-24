@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,7 +6,7 @@
 
 @layer base {
   :root {
-    --background: 0 0% 96.5%;
+    --background: 0 0% 100%;
     --foreground: 210 11% 15%;
 
     --card: 0 0% 100%;
@@ -18,23 +18,23 @@
     --primary: 210 11% 15%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 0 0% 93%;
+    --secondary: 210 8% 96%;
     --secondary-foreground: 210 11% 15%;
 
-    --muted: 0 0% 93%;
-    --muted-foreground: 210 5% 50%;
+    --muted: 210 8% 95%;
+    --muted-foreground: 210 5% 40%;
 
-    --accent: 0 0% 93%;
+    --accent: 210 8% 96%;
     --accent-foreground: 210 11% 15%;
 
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 68% 45%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 0 0% 90%;
-    --input: 0 0% 90%;
+    --border: 210 6% 91%;
+    --input: 210 6% 85%;
     --ring: 210 11% 15%;
 
-    --radius: 0.75rem;
+    --radius: 0.625rem;
 
     --brand: 210 11% 15%;
     --brand-foreground: 0 0% 100%;
@@ -107,6 +107,11 @@
     min-height: 0;
   }
 
+  /* Placé dans la page du restaurant : son fond reste visible autour */
+  html.wr-inline body {
+    background: transparent;
+  }
+
   ::selection {
     @apply bg-primary text-primary-foreground;
   }
@@ -128,5 +133,14 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+@layer components {
+  /* Choix en cours (convives, jour, horaire) ; le filet garde le contour
+     visible quand la couleur du restaurant est très claire. */
+  .wr-picked {
+    @apply bg-primary text-primary-foreground;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
   }
 }

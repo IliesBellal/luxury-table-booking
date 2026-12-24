@@ -1,4 +1,6 @@
 import type { Config } from "tailwindcss";
+import animate from "tailwindcss-animate";
+import plugin from "tailwindcss/plugin";
 
 export default {
   darkMode: ["class"],
@@ -65,6 +67,9 @@ export default {
           ring: "hsl(var(--sidebar-ring))",
         },
       },
+      boxShadow: {
+        surface: "0 0 0 1px rgb(20 24 22 / 0.06), 0 16px 40px -16px rgb(20 24 22 / 0.18)",
+      },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
@@ -94,5 +99,14 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    animate,
+    // Dispositions du parcours : deux colonnes, puis récapitulatif à gauche
+    // (jamais sur un téléphone couché, « low »). Mêmes seuils que hooks/use-layout.ts.
+    plugin(({ addVariant }) => {
+      addVariant("wide", "@media (min-width: 600px)");
+      addVariant("low", "@media (max-height: 480px)");
+      addVariant("xwide", "@media (min-width: 840px) and (min-height: 481px)");
+    }),
+  ],
 } satisfies Config;
