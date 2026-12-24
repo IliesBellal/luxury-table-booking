@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { DatePicker } from "@/components/DatePicker";
 import { GuestSelector } from "@/components/GuestSelector";
 import { SmoothHeight } from "@/components/Motion";
@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { useAvailability } from "@/hooks/use-availability";
 import { t } from "@/i18n";
 import type { RestaurantInfo } from "@/lib/api";
-import { groupServices, restaurantNow, sameDay } from "@/lib/days";
+import { groupServices, openService, restaurantNow, sameDay, type ServiceName } from "@/lib/days";
 import { cn } from "@/lib/utils";
 
 interface BookingPickerProps {
@@ -59,6 +59,12 @@ export function BookingPicker({
     [slots, date, today, timezone, keep]
   );
 
+  // Service déroulé, gardé quand le jour ou le nombre de convives change (ses
+  // horaires viennent d'être regardés) ; tout replié ne vaut que pour ce jour.
+  const [wanted, setWanted] = useState<ServiceName | null | undefined>(undefined);
+  const open = openService(services ?? [], wanted, slot);
+  const keepOpen = () => setWanted(wanted || open || undefined);
+
   // Les horaires se posent à nouveau quand ils répondent à un autre choix, pas
   // quand les mêmes sont relus.
   const shownFor = useRef("");
@@ -69,12 +75,24 @@ export function BookingPicker({
       <div className="min-w-0 space-y-5">
         <GuestSelector
           value={guests}
-          onChange={onGuests}
+          onChange={(n) => {
+            keepOpen();
+            onGuests(n);
+          }}
           min={restaurant.minimumPartySize}
           max={restaurant.maximumPartySize}
           phone={restaurant.merchant.phone}
         />
-        <DatePicker value={date} onChange={onDate} restaurant={restaurant} today={today} compact={compact} />
+        <DatePicker
+          value={date}
+          onChange={(day) => {
+            keepOpen();
+            onDate(day);
+          }}
+          restaurant={restaurant}
+          today={today}
+          compact={compact}
+        />
       </div>
       <SmoothHeight className="min-w-0 space-y-4">
         {error ? (
@@ -85,7 +103,15 @@ export function BookingPicker({
             </TextButton>
           </div>
         ) : services && !searching ? (
-          <TimeSlotSelector key={shownFor.current} services={services} selected={slot} onSelect={onSlot} stale={isPlaceholderData} />
+          <TimeSlotSelector
+            key={shownFor.current}
+            services={services}
+            open={open}
+            onOpen={setWanted}
+            selected={slot}
+            onSelect={onSlot}
+            stale={isPlaceholderData}
+          />
         ) : date ? (
           <div className="space-y-2" aria-busy="true">
             <Skeleton className="h-5 w-14" />

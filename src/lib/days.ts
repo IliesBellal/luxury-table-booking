@@ -82,6 +82,23 @@ export interface Service {
   slots: ApiSlot[];
 }
 
+/**
+ * Service déroulé : celui voulu par le visiteur s'il a des horaires ce jour-là,
+ * sinon celui de l'horaire choisi, sinon le premier qui a des horaires.
+ * `wanted` à null : le visiteur a tout replié.
+ */
+export function openService(
+  services: Service[],
+  wanted: ServiceName | null | undefined,
+  slot: string | null
+): ServiceName | null {
+  if (wanted === null) return null;
+  const free = services.filter((s) => s.slots.length > 0);
+  const found =
+    free.find((s) => s.name === wanted) ?? free.find((s) => s.slots.some((x) => x.time === slot)) ?? free[0];
+  return found?.name ?? null;
+}
+
 /** Minutes depuis minuit ; après minuit, un créneau appartient au soir. */
 function minutesOf(time: string): number {
   const [h, m] = time.split(":").map(Number);

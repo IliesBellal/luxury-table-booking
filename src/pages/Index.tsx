@@ -7,7 +7,7 @@ import { BookingForm, type BookingFormData } from "@/components/BookingForm";
 import { BookingPicker } from "@/components/BookingPicker";
 import { BookingShell } from "@/components/BookingShell";
 import { FindBooking } from "@/components/FindBooking";
-import { SOFT, Swap } from "@/components/Motion";
+import { Swap } from "@/components/Motion";
 import { BackButton, RestaurantInfo } from "@/components/RestaurantHeader";
 import { TextButton } from "@/components/TextButton";
 import { WaitlistSheet } from "@/components/WaitlistSheet";
@@ -22,6 +22,7 @@ import { ApiError, GuaranteeAcceptanceRequired, createBooking, toDateKey } from 
 import { addDays, nextOpenDay, restaurantNow } from "@/lib/days";
 import { embedPath } from "@/lib/embed";
 import { guaranteeApplies, guaranteePolicyFallback, guaranteePolicyText } from "@/lib/guarantee";
+import { SOFT } from "@/lib/motion";
 import { getWaitlistToken, rememberBooking } from "@/lib/storage";
 
 type Step = "pick" | "details";

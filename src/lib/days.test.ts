@@ -6,6 +6,7 @@ import {
   isBookable,
   lastDay,
   nextOpenDay,
+  openService,
   restaurantNow,
   startOfWeek,
 } from "@/lib/days";
@@ -90,5 +91,16 @@ describe("services", () => {
     expect(names(groupServices([slot("19:00", false), slot("19:30")], { keep: "19:00" }))).toEqual([
       ["dinner", ["19:00", "19:30"]],
     ]);
+  });
+
+  it("service déroulé : choix du visiteur, puis horaire choisi, puis premier libre", () => {
+    const list = groupServices([slot("09:00", false, "m"), slot("12:00", true, "a"), slot("19:00", true, "b")]);
+    expect(openService(list, undefined, null)).toBe("lunch");
+    expect(openService(list, undefined, "19:00")).toBe("dinner");
+    expect(openService(list, "dinner", "12:00")).toBe("dinner");
+    // Complet ce jour-là : le premier qui a des horaires
+    expect(openService(list, "morning", null)).toBe("lunch");
+    expect(openService(list, null, "12:00")).toBeNull();
+    expect(openService([], "dinner", null)).toBeNull();
   });
 });

@@ -1,17 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
 import { embedContext } from "@/lib/embed";
+import { GLIDE_MS, SOFT_CSS, canAnimate } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-
-/** Courbe commune à tout le parcours (« ease-soft » dans tailwind.config.ts). */
-export const SOFT = [0.22, 1, 0.36, 1] as const;
-
-const HEIGHT_MS = 320;
 
 function animatesHeight(el: HTMLElement): boolean {
   // Dans le widget, c'est la fenêtre qui glisse à la nouvelle hauteur : le
   // cadre donne donc sa hauteur finale tout de suite (wr:resize).
-  if (embedContext().embedded || typeof el.animate !== "function") return false;
-  return !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  return !embedContext().embedded && canAnimate(el);
 }
 
 /**
@@ -42,7 +37,7 @@ export function SmoothHeight({ className, children }: { className?: string; chil
         { height: `${from}px`, overflow: "clip" },
         { height: `${next.height}px`, overflow: "clip" },
       ],
-      { duration: HEIGHT_MS, easing: `cubic-bezier(${SOFT.join(",")})` }
+      { duration: GLIDE_MS, easing: SOFT_CSS }
     );
   });
 

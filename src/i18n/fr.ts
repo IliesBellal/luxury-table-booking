@@ -80,6 +80,8 @@ export const fr = {
   "service.afternoon": "Après-midi",
   "service.dinner": "Soir",
   "service.full": "Complet",
+  "slots.count_one": "{count} horaire",
+  "slots.count_other": "{count} horaires",
   "slots.none": "Aucun créneau disponible pour cette date.",
   "booking.restaurantNotFound": "Restaurant introuvable",
   "booking.onWaitlist": "Vous êtes sur la liste d'attente",

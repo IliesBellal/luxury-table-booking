@@ -61,7 +61,12 @@ describe("parcours de réservation", () => {
       booking: { booking_number: "AB12", status: "confirmed" },
     } as unknown as Awaited<ReturnType<typeof api.createBooking>>);
     show();
-    fireEvent.click(await screen.findByRole("button", { name: "19:00" }, { timeout: 4000 }));
+    // Un service déroulé à la fois, le premier qui a des horaires
+    await screen.findByRole("button", { name: "12:00" }, { timeout: 4000 });
+    expect(screen.queryByRole("button", { name: "19:00" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Soir/ }));
+    expect(screen.queryByRole("button", { name: "12:00" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "19:00" }));
     expect(requested()).toEqual([
       ["2026-12-24", 2],
       ["2026-12-25", 2],
@@ -78,7 +83,10 @@ describe("parcours de réservation", () => {
 
     // Revenir changer l'horaire garde la saisie
     fireEvent.click(screen.getByRole("button", { name: "Modifier" }));
-    fireEvent.click(await screen.findByRole("button", { name: "12:00" }));
+    // Au retour, le service de l'horaire choisi est déroulé
+    expect((await screen.findByRole("button", { name: "19:00" })).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /^Midi/ }));
+    fireEvent.click(screen.getByRole("button", { name: "12:00" }));
     expect(((await screen.findByLabelText("Prénom")) as HTMLInputElement).value).toBe("Camille");
 
     fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Martin" } });
