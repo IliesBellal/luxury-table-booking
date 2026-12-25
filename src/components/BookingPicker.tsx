@@ -113,7 +113,7 @@ export function BookingPicker({
             stale={isPlaceholderData}
           />
         ) : date ? (
-          <div className="space-y-2" aria-busy="true">
+          <div className="space-y-3.5 rounded-lg border border-border px-3.5 pb-3.5 pt-4" aria-busy="true">
             <Skeleton className="h-5 w-14" />
             <div className="grid grid-cols-4 gap-2">
               {Array.from({ length: 8 }, (_, i) => (
